@@ -1,0 +1,18 @@
+node_modules/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# secrets
+.env
+.env*.local
+*.pem
+*.p12
+*.cer
+certs/
+
+.DS_Store
+Thumbs.db

@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Helvetica, Arial,
+    sans-serif;
+}
+
+/* Frosted iOS material. Pair with bg-white/75 dark:bg-neutral-900/75. */
+@utility glass {
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  border: 0.5px solid rgb(255 255 255 / 0.35);
+  @variant dark {
+    border-color: rgb(255 255 255 / 0.1);
+  }
+}
+
+@utility pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+@utility pt-safe {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+:root {
+  color-scheme: light dark;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  height: 100%;
+  overscroll-behavior: none;
+}
+
+body {
+  @apply bg-neutral-100 font-sans text-neutral-900 antialiased dark:bg-neutral-950 dark:text-white;
+  background-image:
+    radial-gradient(60rem 40rem at 20% -10%, rgb(99 102 241 / 0.35), transparent 60%),
+    radial-gradient(50rem 40rem at 110% 20%, rgb(236 72 153 / 0.25), transparent 60%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
