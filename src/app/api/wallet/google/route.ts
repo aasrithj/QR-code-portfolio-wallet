@@ -1,26 +1,34 @@
 import { NextResponse } from "next/server";
 import { WalletConfigError } from "@/server/env";
-import { createGoogleWalletSaveUrl } from "@/server/wallet/google-wallet";
+import { GoogleJwtTooLongError, createGoogleWalletSaveUrl } from "@/server/wallet/google-wallet";
+import { WalletRequestError, validateGoogleRequest } from "@/server/wallet/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const noStore = { "Cache-Control": "no-store" };
+const fail = (error: string, status: number) =>
+  NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
 
 /**
  * Returns { url } for "Add to Google Wallet".
- * The request body is ignored: pass content and barcode are fixed server-side.
+ * Pass content and barcode are fixed server-side, so a body with any field is rejected.
  */
-export async function POST() {
+export async function POST(req: Request) {
   try {
+    await validateGoogleRequest(req);
     const url = await createGoogleWalletSaveUrl();
-    return NextResponse.json({ url }, { headers: noStore });
+    return NextResponse.json({ url }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
+    if (err instanceof WalletRequestError) return fail(err.message, 400);
     if (err instanceof WalletConfigError) {
       console.warn(err.message); // variable names only
-      return NextResponse.json({ error: "Google Wallet is not configured" }, { status: 503, headers: noStore });
+      return fail("Google Wallet is not configured", 503);
+    }
+    if (err instanceof GoogleJwtTooLongError) {
+      console.error(err.message); // lengths only
+      return fail("Google Wallet pass is too large", 500);
     }
     console.error("google wallet signing failed:", err instanceof Error ? err.name : "unknown");
-    return NextResponse.json({ error: "Could not create pass" }, { status: 500, headers: noStore });
+    return fail("Could not create pass", 500);
   }
 }

@@ -1,0 +1,48 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { LINKS } from "@/config/links";
+import { JOURNEY, PROJECTS, SKILLS } from "@/config/portfolio";
+import { frameShot } from "@/lib/framing";
+
+describe("portfolio content", () => {
+  it("covers every project link exactly once", () => {
+    const linked = LINKS.filter((l) => l.section === "projects").map((l) => l.id);
+    expect(PROJECTS.map((p) => p.id).sort()).toEqual([...linked].sort());
+  });
+
+  it("has a screenshot file for every project", () => {
+    for (const p of PROJECTS) expect(existsSync(path.join("public", p.image)), p.image).toBe(true);
+  });
+
+  it("links every journey step to a project", () => {
+    for (const j of JOURNEY) expect(PROJECTS.some((p) => p.id === j.project), j.event).toBe(true);
+  });
+
+  it("lists only skills that at least one project uses", () => {
+    for (const s of SKILLS) expect(PROJECTS.some((p) => p.stack.includes(s)), s).toBe(true);
+  });
+});
+
+describe("frameShot", () => {
+  const shot = { at: [0.5, 2, -0.5], w: 1.7, h: 1.2 } as const;
+  const fov = 26;
+
+  // [name, width, height, insets]
+  it.each([
+    ["iPhone SE in Safari", 375, 553, { top: 12, right: 0, bottom: 370, left: 0 }],
+    ["iPhone 16 Pro Max", 440, 956, { top: 12, right: 0, bottom: 360, left: 0 }],
+    ["landscape", 844, 390, { top: 12, right: 430, bottom: 12, left: 0 }],
+    ["desktop", 1440, 900, { top: 12, right: 460, bottom: 12, left: 300 }],
+  ])("keeps the subject inside the free area: %s", (_name, width, height, insets) => {
+    const [x, y, z] = frameShot(shot, width, height, insets, fov);
+    const pxPerUnit = height / (2 * Math.tan((fov * Math.PI) / 360) * (z - shot.at[2]));
+    const cx = width / 2 + (shot.at[0] - x) * pxPerUnit;
+    const cy = height / 2 - (shot.at[1] - y) * pxPerUnit;
+    const [halfW, halfH] = [(shot.w / 2) * pxPerUnit, (shot.h / 2) * pxPerUnit];
+    expect(cx - halfW).toBeGreaterThanOrEqual(insets.left - 0.5);
+    expect(cx + halfW).toBeLessThanOrEqual(width - insets.right + 0.5);
+    expect(cy - halfH).toBeGreaterThanOrEqual(insets.top - 0.5);
+    expect(cy + halfH).toBeLessThanOrEqual(height - insets.bottom + 0.5);
+  });
+});

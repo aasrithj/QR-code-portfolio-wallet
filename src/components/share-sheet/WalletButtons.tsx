@@ -47,7 +47,7 @@ export function WalletButtons({ platform, onError }: WalletButtonsProps) {
   };
 
   const base =
-    "flex min-h-[44px] min-w-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-[15px] font-semibold transition active:scale-[0.98] motion-reduce:transition-none disabled:opacity-40";
+    "flex min-h-[44px] min-w-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-[15px] leading-tight short:px-2 short:py-1.5 short:text-[14px] font-semibold transition active:scale-[0.98] motion-reduce:transition-none disabled:opacity-40";
 
   const buttons: Record<WalletId, React.ReactNode> = {
     apple: status?.apple === false ? (
@@ -78,5 +78,5 @@ export function WalletButtons({ platform, onError }: WalletButtonsProps) {
     ),
   };
 
-  return <div className="flex flex-col gap-2">{walletOrder(platform).map((id) => buttons[id])}</div>;
+  return <div className="grid gap-2 short:grid-cols-2">{walletOrder(platform).map((id) => buttons[id])}</div>;
 }

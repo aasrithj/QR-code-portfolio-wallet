@@ -13,7 +13,6 @@ export interface GoogleBarcode {
 
 export interface GenericClass {
   id: string;
-  classTemplateInfo?: unknown;
 }
 
 export interface GenericObject {

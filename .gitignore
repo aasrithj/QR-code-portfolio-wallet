@@ -12,6 +12,8 @@ next-env.d.ts
 *.pem
 *.p12
 *.cer
+*.key
+*service-account*.json
 certs/
 
 .DS_Store

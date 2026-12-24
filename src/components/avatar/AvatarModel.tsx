@@ -12,9 +12,9 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { Box3, Euler, LoopOnce, LoopRepeat, Vector3, type AnimationAction, type Bone, type Group, type Object3D } from "three";
 import { SkeletonUtils } from "three-stdlib";
+import { MODEL_URL } from "@/config/avatar";
 import type { LookTarget } from "./useLookTarget";
 
-export const MODEL_URL = "/models/aasrith-avatar.glb";
 const DRACO_PATH = "/draco/";
 const TARGET_HEIGHT = 1.8;
 

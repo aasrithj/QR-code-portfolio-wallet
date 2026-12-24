@@ -36,6 +36,9 @@ describe("isAllowedUrl", () => {
     "https://user:pass@aasrithjangala.xyz",
     "https://aasrithjangala.xyz:8443",
     "mailto:someone@else.com",
+    "mailto:aasrithj2012@gmail.com?bcc=someone@else.com",
+    "mailto:aasrithj2012@gmail.com,someone@else.com",
+    "https://github.com.evil.com/aasrithj",
     "  JAVASCRIPT:alert(1)",
     "//aasrithjangala.xyz",
     "not a url",
@@ -47,6 +50,12 @@ describe("isAllowedUrl", () => {
     expect(isAllowedUrl("https://aasrithjangala.xyz/anything")).toBe(true);
     expect(isAllowedUrl("mailto:aasrithj2012@gmail.com")).toBe(true);
     expect(ALLOWED_HOSTS.has("aasrithjangala.xyz")).toBe(true);
+  });
+});
+
+describe("resolveOutbound", () => {
+  it.each(["javascript:alert(1)", "http://github.com/aasrithj", "https://evil.example.com"])("filters out %s", (href) => {
+    expect(resolveOutbound({ href })).toBeNull();
   });
 });
 

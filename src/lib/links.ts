@@ -24,7 +24,8 @@ function parse(raw: string): URL | null {
 export function isAllowedUrl(raw: string): boolean {
   const url = parse(raw.trim());
   if (!url || !ALLOWED_PROTOCOLS.has(url.protocol)) return false;
-  if (url.protocol === "mailto:") return ALLOWED_EMAILS.has(url.pathname.toLowerCase());
+  // No query: ?cc= / ?bcc= would add recipients that are not in the registry.
+  if (url.protocol === "mailto:") return !url.search && ALLOWED_EMAILS.has(url.pathname.toLowerCase());
   if (url.username || url.password || url.port) return false;
   return ALLOWED_HOSTS.has(url.hostname);
 }

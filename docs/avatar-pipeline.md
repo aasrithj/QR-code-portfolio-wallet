@@ -1,6 +1,6 @@
 # Avatar pipeline: Blender + Mixamo → `public/models/aasrith-avatar.glb`
 
-The app expects one Draco-compressed GLB under 5 MB with a Mixamo skeleton and two clips named exactly `Idle` and `Wave`. Until the file exists, the page shows `/images/aasrith.png`.
+The app expects one Draco-compressed GLB under 5 MB with a Mixamo skeleton and two clips named exactly `Idle` and `Wave`. This is optional: the scene has a built-in character. After adding the file, set `USE_GLB_AVATAR` to `true` in `src/config/avatar.ts`.
 
 ## 1. Base mesh
 
@@ -90,7 +90,7 @@ npm run dev
 Open http://localhost:3000 and check the following:
 - [ ] The model stands with its feet at the bottom and the upper body framed. The app rescales it to 1.8 m automatically.
 - [ ] `Idle` loops (breathing).
-- [ ] Tapping the avatar or the 👋 button plays `Wave` once, then blends back to `Idle`.
+- [ ] Tapping the avatar plays `Wave` once, then blends back to `Idle`.
 - [ ] Moving the mouse, or tilting the phone, turns the head and upper body slightly. On iOS, allow motion access after the first tap.
 - [ ] With "Reduce Motion" turned on in the OS, the avatar holds a still pose.
 - [ ] If you rename the file temporarily, `/images/aasrith.png` appears instead.

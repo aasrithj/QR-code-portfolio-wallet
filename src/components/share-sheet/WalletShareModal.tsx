@@ -1,11 +1,12 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- QR images are generated SVG/data URLs */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CARD } from "@/config/card";
 import { SITE_URL } from "@/config/links";
 import { SHARE_URL } from "@/lib/links";
 import { qrDataUrl } from "@/lib/qr";
+import { copyText, shareOrCopy } from "@/lib/share";
 import type { Platform } from "@/types/wallet";
 import { WalletButtons } from "./WalletButtons";
 
@@ -19,27 +20,11 @@ interface WalletShareModalProps {
   onClose: () => void;
   platform: Platform;
   toast: (message: string) => void;
+  /** Rendered inside the dialog: anything outside is painted under the top layer. */
+  toastNode: ReactNode;
 }
 
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    ta.setAttribute("readonly", "");
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.select();
-    const ok = document.execCommand("copy");
-    ta.remove();
-    return ok;
-  }
-}
-
-export function WalletShareModal({ open, onClose, platform, toast }: WalletShareModalProps) {
+export function WalletShareModal({ open, onClose, platform, toast, toastNode }: WalletShareModalProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [mode, setMode] = useState<QrMode>("site");
   const [passQr, setPassQr] = useState<string | null>(null);
@@ -61,15 +46,9 @@ export function WalletShareModal({ open, onClose, platform, toast }: WalletShare
   }, [mode, passQr]);
 
   const share = async () => {
-    if (typeof navigator.share === "function") {
-      try {
-        await navigator.share({ title: CARD.name, text: `${CARD.name} · ${CARD.role}`, url: SHARE_URL });
-        return;
-      } catch (e) {
-        if (e instanceof DOMException && e.name === "AbortError") return;
-      }
-    }
-    await copy();
+    const result = await shareOrCopy({ title: CARD.name, text: `${CARD.name} · ${CARD.role}`, url: SHARE_URL });
+    if (result === "copied") toast("Link copied");
+    if (result === "failed") toast("Couldn't copy link");
   };
 
   const copy = async () => {
@@ -88,10 +67,10 @@ export function WalletShareModal({ open, onClose, platform, toast }: WalletShare
       className="m-0 mt-auto w-full max-w-none bg-transparent p-0 backdrop:bg-black/40 backdrop:backdrop-blur-sm sm:m-auto sm:max-w-md"
     >
       <div className="glass mx-auto w-full rounded-t-[28px] bg-white/75 px-5 pt-3 pb-safe text-neutral-900 shadow-2xl sm:rounded-[28px] dark:bg-neutral-900/75 dark:text-white">
-        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-neutral-400/60" aria-hidden="true" />
-        <div className="mb-4 flex items-center justify-between">
-          <h2 id="share-title" className="text-lg font-semibold">
-            Save &amp; Share
+        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-neutral-400/60 short:hidden" aria-hidden="true" />
+        <div className="mb-4 flex short:mb-1 items-center justify-between">
+          <h2 id="share-title" className="font-display text-[26px] leading-none font-extrabold tracking-tight">
+            Save my card
           </h2>
           <button
             type="button"
@@ -105,8 +84,8 @@ export function WalletShareModal({ open, onClose, platform, toast }: WalletShare
 
         <WalletButtons platform={platform} onError={toast} />
 
-        <div className="mt-5 rounded-2xl bg-white p-4 shadow-inner">
-          <div role="tablist" aria-label="QR code type" className="mb-3 grid grid-cols-2 rounded-xl bg-neutral-200 p-1 text-sm">
+        <div className="mt-4 rounded-2xl bg-white p-3 short:mt-2 short:p-2">
+          <div role="tablist" aria-label="QR code type" className="mb-2 grid grid-cols-2 rounded-xl bg-neutral-200 p-1 text-sm">
             {(["site", "pass"] as const).map((m) => (
               <button
                 key={m}
@@ -120,7 +99,7 @@ export function WalletShareModal({ open, onClose, platform, toast }: WalletShare
               </button>
             ))}
           </div>
-          <div className="flex aspect-square w-full items-center justify-center">
+          <div className="mx-auto flex aspect-square w-full max-w-[max(150px,calc(100dvh-510px))] items-center justify-center short:max-w-[max(130px,calc(100dvh-385px))]">
             {qrSrc ? (
               <img
                 src={qrSrc}
@@ -131,16 +110,16 @@ export function WalletShareModal({ open, onClose, platform, toast }: WalletShare
               <div className="h-full w-full rounded-lg bg-neutral-100 motion-safe:animate-pulse" />
             )}
           </div>
-          <p className="mt-2 text-center text-sm font-medium text-neutral-600">
+          <p className="text-center text-sm font-medium text-neutral-600 short:sr-only">
             {mode === "site" ? CARD.barcodeAltText : "Scan to add the pass to a wallet"}
           </p>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2">
+        <div className="mt-3 grid grid-cols-2 gap-2 short:mt-2 short:gap-1.5 short:*:py-1.5">
           <button
             type="button"
             onClick={share}
-            className={`${tap} rounded-xl bg-indigo-500 px-4 py-3 font-semibold text-white active:opacity-80`}
+            className={`${tap} rounded-xl bg-tie px-4 py-3 font-semibold text-white active:opacity-80`}
           >
             Share
           </button>
@@ -153,20 +132,21 @@ export function WalletShareModal({ open, onClose, platform, toast }: WalletShare
           </button>
           <a
             href="/api/qr?format=png&download=1"
-            download
+            download="aasrithjangala-qr.png"
             className={`${tap} flex items-center justify-center rounded-xl bg-neutral-200 px-4 py-3 text-sm font-medium dark:bg-neutral-800`}
           >
             Download PNG
           </a>
           <a
             href="/api/qr?format=svg&download=1"
-            download
+            download="aasrithjangala-qr.svg"
             className={`${tap} flex items-center justify-center rounded-xl bg-neutral-200 px-4 py-3 text-sm font-medium dark:bg-neutral-800`}
           >
             Download SVG
           </a>
         </div>
       </div>
+      {toastNode}
     </dialog>
   );
 }

@@ -2,7 +2,9 @@ import { decodeProtectedHeader, importSPKI, jwtVerify } from "jose";
 import { describe, expect, it } from "vitest";
 import type { GoogleWalletEnv } from "@/server/env";
 import {
+  GOOGLE_JWT_MAX_CHARS,
   GOOGLE_SAVE_URL_PREFIX,
+  GoogleJwtTooLongError,
   buildGenericClass,
   buildGenericObject,
   buildSaveClaims,
@@ -17,7 +19,7 @@ const env: GoogleWalletEnv = {
   GOOGLE_WALLET_ISSUER_ID: "3388000000012345678",
   GOOGLE_WALLET_CLASS_ID: "aasrith_business_card",
   GOOGLE_SERVICE_ACCOUNT_EMAIL: "signer@test-project.iam.gserviceaccount.com",
-  GOOGLE_WALLET_PRIVATE_KEY: privateKey,
+  GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: privateKey,
 };
 
 describe("GenericClass / GenericObject", () => {
@@ -71,6 +73,18 @@ describe("createGoogleWalletSaveUrl", () => {
     expect(typeof claims.iat).toBe("number");
     expect(claims.payload.genericObjects[0]?.barcode.type).toBe("QR_CODE");
     expect(claims.payload.genericObjects[0]?.barcode.value).toBe("https://aasrithjangala.xyz");
+  });
+
+  it("stays under the length limit even with a long service account email", async () => {
+    // 30 characters is Google Cloud's maximum for both the account name and the project ID.
+    const email = `${"a".repeat(30)}@${"p".repeat(30)}.iam.gserviceaccount.com`;
+    const url = await createGoogleWalletSaveUrl({ ...env, GOOGLE_SERVICE_ACCOUNT_EMAIL: email });
+    expect(url.length - GOOGLE_SAVE_URL_PREFIX.length).toBeLessThanOrEqual(GOOGLE_JWT_MAX_CHARS);
+  });
+
+  it("throws instead of returning an over-long link", async () => {
+    const long = { ...env, GOOGLE_WALLET_CLASS_ID: "c".repeat(1000) };
+    await expect(createGoogleWalletSaveUrl(long)).rejects.toThrow(GoogleJwtTooLongError);
   });
 
   it("rejects a key signed by someone else", async () => {

@@ -1,9 +1,41 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Helvetica, Arial,
-    sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
 }
+
+@theme inline {
+  --font-display: var(--font-outfit), -apple-system, BlinkMacSystemFont, sans-serif;
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-paper: var(--paper);
+  --color-tie: var(--tie);
+}
+
+/* Day is the portfolio's brand blue; night is the same room with the lights down. */
+:root {
+  color-scheme: light dark;
+  --sky: #73b4ea;
+  --sky-glow: #a9d4f7;
+  --floor: #589fda;
+  --ink: #08131f;
+  --soft: #33475b;
+  --paper: #ffffff;
+  --tie: #d5142b;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sky: #0b1e36;
+    --sky-glow: #1d4f7c;
+    --floor: #061222;
+    --ink: #f2f8fd;
+    --soft: #b4c9dc;
+    --paper: #0d1b2a;
+  }
+}
+
+/* Small iPhones, or Safari with its toolbars showing. */
+@custom-variant short (@media (max-height: 700px));
 
 /* Frosted iOS material. Pair with bg-white/75 dark:bg-neutral-900/75. */
 @utility glass {
@@ -23,22 +55,191 @@
   padding-top: max(0.75rem, env(safe-area-inset-top));
 }
 
-:root {
-  color-scheme: light dark;
-  -webkit-tap-highlight-color: transparent;
-}
-
 html,
 body {
   height: 100%;
+  overflow: hidden;
   overscroll-behavior: none;
 }
 
 body {
-  @apply bg-neutral-100 font-sans text-neutral-900 antialiased dark:bg-neutral-950 dark:text-white;
-  background-image:
-    radial-gradient(60rem 40rem at 20% -10%, rgb(99 102 241 / 0.35), transparent 60%),
-    radial-gradient(50rem 40rem at 110% 20%, rgb(236 72 153 / 0.25), transparent 60%);
+  background: var(--sky);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* One screen, never scrolls. */
+.stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(70% 45% at 50% 42%, var(--sky-glow), transparent 100%), linear-gradient(var(--sky) 62%, var(--floor));
+}
+
+.title {
+  position: absolute;
+  inset: 0 0 auto;
+  padding-inline: 20px;
+  pointer-events: none;
+  transition: opacity 0.25s, transform 0.35s;
+
+  h1 {
+    font-size: clamp(34px, 11.4vw, 60px);
+    line-height: 1;
+    letter-spacing: -0.035em;
+    white-space: nowrap;
+  }
+  p {
+    margin-top: 6px;
+    font-size: 16px;
+    font-weight: 500;
+  }
+}
+
+.pins {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+.pin {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  opacity: 0;
+  transition: opacity 0.4s;
+
+  span {
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: #fff;
+    color: #08131f;
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+    box-shadow: 0 6px 18px rgb(8 19 31 / 0.22);
+    transition: transform 0.15s;
+  }
+  &:active span {
+    transform: scale(0.94);
+  }
+}
+/* He says this one himself. */
+.pin[data-pin="about"] span {
+  border-bottom-left-radius: 4px;
+}
+[data-stage="3d"] .pin,
+[data-stage="fallback"] .pin {
+  opacity: 1;
+}
+
+.dock {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  gap: 10px;
+  padding-top: 10px;
+  padding-inline: 16px;
+  transition: opacity 0.25s, transform 0.35s;
+}
+
+.panel {
+  position: absolute;
+  inset: auto 8px max(8px, env(safe-area-inset-bottom));
+  max-height: calc(100% - 90px);
+  overflow-y: auto; /* only for very large text settings */
+  padding: 14px 16px 16px;
+  border-radius: 30px;
+  box-shadow: 0 18px 50px rgb(8 19 31 / 0.28);
+}
+
+.stage:not([data-section="home"]) {
+  .title {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+  .pins {
+    opacity: 0;
+  }
+  .pin {
+    pointer-events: none;
+  }
+  .dock {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+/* Without WebGL the labels become a plain grid over the portrait. */
+[data-stage="fallback"] {
+  .title {
+    padding-bottom: 28px;
+    background: linear-gradient(var(--sky) 60%, transparent);
+  }
+  .pins {
+    inset: auto 0 calc(76px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 8px;
+    padding-inline: 12px;
+  }
+  .pin {
+    position: static;
+    transform: none !important;
+  }
+}
+
+/* Tablets, landscape phones and desktop: text beside the scene instead of over it. */
+@media (min-width: 700px) {
+  .title {
+    inset: 0 auto auto 0;
+    max-width: 34vw;
+    padding: max(28px, 5vh) 0 0 max(28px, 4vw);
+    h1 {
+      font-size: clamp(38px, 6.4vw, 104px);
+      line-height: 0.92;
+      white-space: normal;
+    }
+    p {
+      margin-top: 14px;
+      font-size: 18px;
+    }
+  }
+  .dock {
+    inset: auto auto 0 0;
+    padding-inline: max(28px, 4vw);
+    padding-bottom: max(28px, 5vh);
+  }
+  .panel {
+    inset: 50% max(16px, 4vw) auto auto;
+    width: min(400px, 46vw);
+    max-height: calc(100% - 16px);
+    translate: 0 -50%;
+    padding: 18px 20px 20px;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

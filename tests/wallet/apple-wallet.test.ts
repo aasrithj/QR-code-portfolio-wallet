@@ -1,18 +1,19 @@
 import { createHash } from "node:crypto";
 import JSZip from "jszip";
+import forge from "node-forge";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { AppleWalletEnv } from "@/server/env";
-import { PASS_IMAGES, buildAppleBarcode, buildPassJson, createApplePass } from "@/server/wallet/apple-wallet";
-import { selfSignedCert } from "../helpers/keys";
+import { PASS_IMAGES, assertSigningChain, buildAppleBarcode, buildPassJson, createApplePass } from "@/server/wallet/apple-wallet";
+import { passCertChain } from "../helpers/keys";
 
-const { certPem, keyPem } = selfSignedCert();
+const { wwdrPem, certPem, keyPem } = passCertChain();
 const env: AppleWalletEnv = {
   APPLE_PASS_TYPE_ID: "pass.xyz.aasrithjangala.card",
   APPLE_TEAM_ID: "ABCDE12345",
-  APPLE_WWDR_CERT_BASE64: certPem,
-  APPLE_SIGNER_CERT_BASE64: certPem,
-  APPLE_SIGNER_KEY_BASE64: keyPem,
-  APPLE_SIGNER_KEY_PASSPHRASE: undefined,
+  APPLE_WWDR_CERT_PEM: wwdrPem,
+  APPLE_PASS_CERT_PEM: certPem,
+  APPLE_PASS_KEY_PEM: keyPem,
+  APPLE_PASS_KEY_PASSPHRASE: undefined,
 };
 
 describe("pass.json", () => {
@@ -55,10 +56,35 @@ describe(".pkpass bundle", () => {
     }
   });
 
-  it("has a non-empty PKCS#7 signature", async () => {
-    const sig = await zip.file("signature")!.async("nodebuffer");
-    expect(sig.length).toBeGreaterThan(100);
-    expect(sig[0]).toBe(0x30); // DER SEQUENCE
+  it("has a detached PKCS #7 signature over manifest.json that includes the WWDR certificate", async () => {
+    const { asn1, pki, pkcs7, md } = forge;
+    const der = await zip.file("signature")!.async("nodebuffer");
+    const p7 = pkcs7.messageFromAsn1(asn1.fromDer(der.toString("binary"))) as forge.pkcs7.PkcsSignedData & {
+      rawCapture: { content?: unknown; signature: string; authenticatedAttributes: forge.asn1.Asn1[] };
+    };
+    expect(p7.rawCapture.content, "content must be detached").toBeUndefined();
+    expect(p7.certificates.map((c) => pki.certificateToPem(c)).sort()).toEqual([wwdrPem, certPem].sort());
+
+    const attrs = asn1.create(asn1.Class.UNIVERSAL, asn1.Type.SET, true, p7.rawCapture.authenticatedAttributes);
+    const attrsDer = asn1.toDer(attrs).getBytes();
+    const manifest = await zip.file("manifest.json")!.async("nodebuffer");
+    const algorithms = [md.sha1, md.sha256];
+    const publicKey = pki.certificateFromPem(certPem).publicKey as forge.pki.rsa.PublicKey;
+
+    const digestMatches = algorithms.some((h) => attrsDer.includes(h.create().update(manifest.toString("binary")).digest().getBytes()));
+    expect(digestMatches, "messageDigest attribute").toBe(true);
+    const signatureMatches = algorithms.some((h) => {
+      try {
+        return publicKey.verify(h.create().update(attrsDer).digest().getBytes(), p7.rawCapture.signature);
+      } catch {
+        return false;
+      }
+    });
+    expect(signatureMatches, "RSA signature").toBe(true);
+  });
+
+  it("uses barcodes, never the deprecated barcode key", async () => {
+    expect(JSON.parse(await zip.file("pass.json")!.async("string"))).not.toHaveProperty("barcode");
   });
 
   it("keeps the QR barcode and identifiers in the signed pass.json", async () => {
@@ -67,5 +93,20 @@ describe(".pkpass bundle", () => {
     expect(pass.passTypeIdentifier).toBe(env.APPLE_PASS_TYPE_ID);
     expect(pass.teamIdentifier).toBe(env.APPLE_TEAM_ID);
     expect(pass.generic).toBeDefined();
+  });
+});
+
+describe("assertSigningChain", () => {
+  const other = passCertChain();
+
+  it("accepts a matching chain", () => expect(() => assertSigningChain(env)).not.toThrow());
+
+  it.each([
+    ["a WWDR certificate that did not issue the pass certificate", { APPLE_WWDR_CERT_PEM: other.wwdrPem }, /use WWDR G4/],
+    ["a key for another certificate", { APPLE_PASS_KEY_PEM: other.keyPem }, /does not match/],
+    ["an expired certificate", { APPLE_PASS_CERT_PEM: passCertChain({ days: -1 }).certPem }, /expired/],
+    ["an unreadable certificate", { APPLE_PASS_CERT_PEM: "-----BEGIN nope" }, /not a readable/],
+  ])("rejects %s", (_name, override, message) => {
+    expect(() => assertSigningChain({ ...env, ...override })).toThrow(message);
   });
 });

@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 /**
- * Static checks for src/server/wallet (run by .kiro/hooks/validate-wallet-schema.json):
+ * Static checks for src/server/wallet (run by .claude/hooks/post-edit.mjs):
  *  - no PEM key/certificate material in source
  *  - every module imports "server-only"
  *  - Google barcode type is "QR_CODE" (not qrCode/qrcode)
- *  - Apple barcode format is "PKBarcodeFormatQR" with iso-8859-1
+ *  - Apple barcode format is "PKBarcodeFormatQR" with iso-8859-1, in `barcodes` (not `barcode`)
+ *  - no key, certificate or service-account files are tracked by git
  */
+import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
@@ -28,6 +30,11 @@ if (!google.includes('"QR_CODE"')) errors.push('google-wallet.ts: barcode type m
 const apple = readFileSync(path.join(dir, "apple-wallet.ts"), "utf8");
 if (!apple.includes('"PKBarcodeFormatQR"')) errors.push('apple-wallet.ts: barcode format must be "PKBarcodeFormatQR"');
 if (!apple.includes('"iso-8859-1"')) errors.push('apple-wallet.ts: messageEncoding must be "iso-8859-1"');
+
+if (/\bbarcode:/.test(apple)) errors.push("apple-wallet.ts: `barcode` is deprecated; use `barcodes`");
+
+const tracked = execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8" }).split("\n");
+for (const f of tracked) if (/\.(key|pem|cer|p12)$|service-account.*\.json$/i.test(f)) errors.push(`${f}: secret file is tracked by git`);
 
 // No client component may import the server wallet modules.
 const srcDir = path.join(root, "src");

@@ -11,15 +11,12 @@ export interface LookTarget {
 
 const clamp = (v: number) => Math.max(-1, Math.min(1, v));
 
-type OrientationCtor = typeof DeviceOrientationEvent & {
-  requestPermission?: () => Promise<"granted" | "denied">;
-};
-
 /**
  * Pointer + DeviceOrientation look target, written to a ref (no re-renders).
- * Disabled entirely when `enabled` is false (reduced motion).
+ * Disabled entirely when `enabled` is false (reduced motion). Motion events are only
+ * subscribed to when `motionAllowed` is true (on iOS, after the user grants access).
  */
-export function useLookTarget(enabled: boolean): RefObject<LookTarget> {
+export function useLookTarget(enabled: boolean, motionAllowed: boolean): RefObject<LookTarget> {
   const target = useRef<LookTarget>({ x: 0, y: 0 });
 
   useEffect(() => {
@@ -39,27 +36,12 @@ export function useLookTarget(enabled: boolean): RefObject<LookTarget> {
       target.current = { x: clamp(e.gamma / 30), y: clamp((45 - e.beta) / 30) };
     };
     window.addEventListener("pointermove", onPointer, { passive: true });
-    window.addEventListener("deviceorientation", onOrientation, { passive: true });
+    if (motionAllowed) window.addEventListener("deviceorientation", onOrientation, { passive: true });
     return () => {
       window.removeEventListener("pointermove", onPointer);
       window.removeEventListener("deviceorientation", onOrientation);
     };
-  }, [enabled]);
+  }, [enabled, motionAllowed]);
 
   return target;
-}
-
-let permissionAsked = false;
-
-/** iOS 13+ needs a user gesture to grant motion access. Safe to call on every tap. */
-export async function requestMotionPermission(): Promise<void> {
-  if (permissionAsked || typeof window === "undefined" || !("DeviceOrientationEvent" in window)) return;
-  const ctor = window.DeviceOrientationEvent as OrientationCtor;
-  if (typeof ctor.requestPermission !== "function") return;
-  permissionAsked = true;
-  try {
-    await ctor.requestPermission();
-  } catch {
-    // Denied or dismissed: pointer tracking still works.
-  }
 }

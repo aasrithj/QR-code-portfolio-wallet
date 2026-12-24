@@ -1,14 +1,25 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { SignJWT, importPKCS8 } from "jose";
 import { CARD } from "@/config/card";
 import { SITE_URL } from "@/config/links";
 import { isCanonicalSiteUrl } from "@/lib/links";
 import { getGoogleWalletEnv, type GoogleWalletEnv } from "@/server/env";
+import { assertAllowedUrls } from "@/server/wallet/validation";
 import type { GenericClass, GenericObject, GoogleSaveJwtClaims, LocalizedString } from "@/types/wallet";
 
 export const GOOGLE_SAVE_URL_PREFIX = "https://pay.google.com/gp/v/save/";
 export const GOOGLE_BARCODE_TYPE = "QR_CODE" as const;
+/** Google's documented safe length; browsers may truncate longer save links. */
+export const GOOGLE_JWT_MAX_CHARS = 1800;
+
+/** The signed JWT is too long for a save link. The message holds lengths only, never the token. */
+export class GoogleJwtTooLongError extends Error {
+  constructor(public readonly length: number) {
+    super(`google wallet JWT is ${length} characters (limit ${GOOGLE_JWT_MAX_CHARS})`);
+    this.name = "GoogleJwtTooLongError";
+  }
+}
 
 const en = (value: string): LocalizedString => ({ defaultValue: { language: "en-US", value } });
 
@@ -22,20 +33,12 @@ export function classIdFor(env: Pick<GoogleWalletEnv, "GOOGLE_WALLET_ISSUER_ID" 
   return env.GOOGLE_WALLET_CLASS_ID.startsWith(prefix) ? env.GOOGLE_WALLET_CLASS_ID : prefix + env.GOOGLE_WALLET_CLASS_ID;
 }
 
+/** ID only: a custom card template would push the JWT past GOOGLE_JWT_MAX_CHARS. */
 export function buildGenericClass(classId: string): GenericClass {
-  return {
-    id: classId,
-    classTemplateInfo: {
-      cardTemplateOverride: {
-        cardRowTemplateInfos: [
-          { oneItem: { item: { firstValue: { fields: [{ fieldPath: "object.textModulesData['site']" }] } } } },
-        ],
-      },
-    },
-  };
+  return { id: classId };
 }
 
-export function buildGenericObject(issuerId: string, classId: string, objectSuffix: string = randomUUID()): GenericObject {
+export function buildGenericObject(issuerId: string, classId: string, objectSuffix: string = randomBytes(9).toString("base64url")): GenericObject {
   const site = assertCanonical(CARD.barcodeValue);
   return {
     // Google links a saved object to one user, so each save gets a unique ID.
@@ -46,11 +49,7 @@ export function buildGenericObject(issuerId: string, classId: string, objectSuff
     header: en(CARD.role),
     subheader: en("Digital Business Card"),
     hexBackgroundColor: CARD.backgroundHex,
-    logo: {
-      sourceUri: { uri: assertCanonical(`${CARD.assetsBaseUrl}/logo.png`) },
-      contentDescription: en(`${CARD.name} logo`),
-    },
-    textModulesData: [{ id: "site", header: "Portfolio", body: CARD.barcodeAltText }],
+    logo: { sourceUri: { uri: assertCanonical(`${CARD.assetsBaseUrl}/logo.png`) } },
     linksModuleData: { uris: [{ id: "site", description: "Portfolio", uri: site }] },
     barcode: {
       type: GOOGLE_BARCODE_TYPE,
@@ -76,11 +75,13 @@ export function buildSaveClaims(env: GoogleWalletEnv, objectSuffix?: string): Go
 
 /** Signs an RS256 "savetowallet" JWT and returns the Add to Google Wallet URL. */
 export async function createGoogleWalletSaveUrl(env: GoogleWalletEnv = getGoogleWalletEnv()): Promise<string> {
-  const key = await importPKCS8(env.GOOGLE_WALLET_PRIVATE_KEY, "RS256");
+  const key = await importPKCS8(env.GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY, "RS256");
   const claims = buildSaveClaims(env);
+  assertAllowedUrls(claims);
   const jwt = await new SignJWT({ ...claims })
     .setProtectedHeader({ alg: "RS256", typ: "JWT" })
     .setIssuedAt()
     .sign(key);
+  if (jwt.length > GOOGLE_JWT_MAX_CHARS) throw new GoogleJwtTooLongError(jwt.length);
   return GOOGLE_SAVE_URL_PREFIX + jwt;
 }
