@@ -1,6 +1,6 @@
 /** Kept free of three.js imports so the page shell never pulls in the 3D bundle. */
 /** Built by scripts/build-character.mjs. */
-export const CHARACTER_URL = "/models/character.glb";
+export const CHARACTER_URL = "/models/character.glb?v=c3cd650e";
 export const PORTRAIT_URL = "/images/aasrith.png";
 
 /**

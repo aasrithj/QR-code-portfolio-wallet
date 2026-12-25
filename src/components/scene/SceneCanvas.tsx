@@ -20,6 +20,8 @@ const FOV = 24;
 
 /** The bust runs off the bottom of the screen at home; sections frame just the head. */
 const HOME: Shot = { at: [0, -0.33, 0], w: 1.72, h: 2.66 };
+/** Phones: from his hair to his pin, above the role text. */
+const HOME_TALL: Shot = { at: [0, -0.12, 0], w: 1.72, h: 2.22 };
 const HEAD: Shot = { at: [0, 0.14, 0], w: 1.6, h: 1.72 };
 const ABOUT: Shot = { at: [0, 0.14, 0], w: 2.4, h: 1.72 };
 
@@ -52,7 +54,7 @@ function Rig({ section, insets, look, reducedMotion, onReady }: RigProps) {
   useFrame((_, rawDt) => {
     const s = state.current;
     const dt = Math.min(rawDt, 0.05);
-    const shot = section === null ? HOME : section === "about" ? ABOUT : HEAD;
+    const shot = section === null ? (insets.bottom > 0 ? HOME_TALL : HOME) : section === "about" ? ABOUT : HEAD;
     const [x, y, z] = frameShot(shot, size.width, size.height, insets, FOV);
     if (s.frames === 0 || reducedMotion) s.base.set(x, y, z);
     else s.base.set(MathUtils.damp(s.base.x, x, 5, dt), MathUtils.damp(s.base.y, y, 5, dt), MathUtils.damp(s.base.z, z, 5, dt));
@@ -118,6 +120,8 @@ export default function SceneCanvas({ section, onSection, skill, onSkill, insets
     >
       {/* Soft key from the upper left; the coloured back-light is in rim.ts. */}
       <hemisphereLight args={["#d9c8ff", "#1a0f2c", 0.55]} />
+      {/* Warm fill from below, so the underside of his chin isn't a black band above the neck. */}
+      <directionalLight position={[0, -4, 1.6]} intensity={1.5} color="#ffd9c4" />
       <directionalLight position={[-2.2, 3.2, 4.5]} intensity={2.6} color="#fff6f0" />
       <directionalLight position={[4, 0.5, -0.5]} intensity={2} color="#ff5fae" />
       <directionalLight position={[-4, 0, -0.8]} intensity={2} color="#8a5cff" />

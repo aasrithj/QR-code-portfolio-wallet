@@ -167,7 +167,7 @@ JWT payload:
 `CardExperience` measures the top bar, name and open panel, and passes the covered edges to the scene as insets. `frameShot` (`src/lib/framing.ts`) returns the camera position that fits the character in what is left, so the same code covers every phone, landscape and desktop. Portrait screens stack name, character and role. Screens at least 600px wide and wider than tall put the name on his left, and the role on his right. Home, menu and panels are plain HTML, so they work without WebGL.
 
 ### Character
-`scripts/build-character.mjs` describes each part (face, hair, brows, teeth, neck, sweater) as a signed distance function, meshes it, bakes ambient occlusion into vertex colours and writes a quantised GLB of about 1.4 MB. Eyes and eyelids are made in `Character.tsx` so they can move; `EYE` must match in both files. `rim.ts` adds the coloured edge light. After editing the script, run `node scripts/build-character.mjs`.
+`scripts/build-character.mjs` describes each part (face, hair, brows, teeth, neck, sweater) as a signed distance function, meshes it, bakes ambient occlusion into vertex colours and writes a quantised GLB of about 1.4 MB. `Pin.tsx` models the round pin on his left chest from `public/images/pin-logo.png`; on phones the home shot keeps it above the role text. Eyes and eyelids are made in `Character.tsx` so they can move; `EYE` must match in both files. `rim.ts` adds the coloured edge light. After editing the script, run `node scripts/build-character.mjs`; it also updates the `?v=` hash in `src/config/avatar.ts` so browsers don't keep showing the old model.
 
 ### Asset pipeline
 Only for the optional rigged character.

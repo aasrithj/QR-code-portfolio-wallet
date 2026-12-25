@@ -10,7 +10,8 @@
  *
  * Units: the head is about 1.2 tall and centred on the origin. +z faces the viewer.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const { abs, min, max, hypot, sin, cos } = Math;
@@ -87,10 +88,16 @@ const face = (x, y, z) => {
   return d;
 };
 
+/** Where the two rows of teeth meet. */
+const bite = (x, y) => {
+  const u = x - 0.025;
+  return y + 0.325 - u * u * 1.25 - u * 0.12;
+};
 const teeth = (x, y, z) => {
   if (z < 0) return 1;
   const s = skull(x, y, z);
-  return both(both(s + 0.022, -s - 0.1, 0.02), mouth2(x, y) - 0.02, 0.02);
+  // The rows touch: a faint dent, tinted grey below, is all that separates them.
+  return both(both(s + 0.022, -s - 0.1, 0.02), mouth2(x, y) - 0.02, 0.02) + 0.002 * bump(bite(x, y), 0.01);
 };
 
 const brows = (x, y, z) => {
@@ -147,10 +154,12 @@ const sweater = (x, y, z) => {
   return d;
 };
 
-const everything = (x, y, z) => min(face(x, y, z), hair(x, y, z), brows(x, y, z), teeth(x, y, z), neck(x, y, z), sweater(x, y, z));
+/** What shades the head. The neck and sweater are left out of it, so no dark patch forms around the neck. */
+const headParts = (x, y, z) => min(face(x, y, z), hair(x, y, z), brows(x, y, z), teeth(x, y, z));
+const nothing = () => 1;
 
 // ---------------------------------------------------------------- meshing (surface nets)
-function mesh(sdf, lo, hi, cell) {
+function mesh(sdf, lo, hi, cell, shadedBy = headParts, retouch = (ao) => ao) {
   const n = lo.map((v, i) => Math.ceil((hi[i] - v) / cell) + 1);
   const at = (i, j, k) => i + n[0] * (j + n[1] * k);
   const f = new Float32Array(n[0] * n[1] * n[2]);
@@ -198,20 +207,26 @@ function mesh(sdf, lo, hi, cell) {
     const [x, y, z] = pos.slice(i, i + 3), g = grad(x, y, z, 0.004);
     nor.push(g[0], g[1], g[2]);
     let occ = 0, w = 1;
-    for (const h of [0.02, 0.05, 0.1, 0.18, 0.3]) { occ += w * max(0, h - everything(x + g[0] * h, y + g[1] * h, z + g[2] * h)) / h; w *= 0.8; }
-    ao.push(clamp(1 - occ * 0.33, 0.14, 1));
+    for (const h of [0.02, 0.05, 0.1, 0.18, 0.3]) { occ += w * max(0, h - shadedBy(x + g[0] * h, y + g[1] * h, z + g[2] * h)) / h; w *= 0.8; }
+    ao.push(retouch(clamp(1 - occ * 0.33, 0.14, 1), x, y, z));
   }
   return { pos, nor, ao, tri };
 }
 
+/** Lifts the baked shadow off the skin around the nose and mouth. The inside of the mouth stays dark. */
+const clearMouth = (ao, x, y, z) => {
+  const near = step(0.46, 0.32, abs(x)) * step(0.06, -0.02, y) * step(0.1, 0.25, z) * step(-0.045, -0.015, skull(x, y, z));
+  return mix(ao, 1, near);
+};
+
 // ---------------------------------------------------------------- GLB
 const parts = {
-  face: mesh(face, [-0.85, -0.75, -0.6], [0.85, 0.75, 0.75], 0.017),
+  face: mesh(face, [-0.85, -0.75, -0.6], [0.85, 0.75, 0.75], 0.017, headParts, clearMouth),
   hair: mesh(hair, [-0.95, -0.5, -0.8], [0.9, 1.15, 0.9], 0.025),
   brows: mesh(brows, [-0.5, 0.1, 0.2], [0.5, 0.5, 0.65], 0.012),
-  teeth: mesh(teeth, [-0.35, -0.5, 0.2], [0.35, -0.12, 0.62], 0.012),
-  neck: mesh(neck, [-0.35, -1.35, -0.4], [0.35, -0.1, 0.25], 0.035),
-  sweater: mesh(sweater, [-1.62, -2.6, -0.6], [1.62, -0.55, 0.5], 0.042),
+  teeth: mesh(teeth, [-0.35, -0.5, 0.2], [0.35, -0.12, 0.62], 0.007, headParts, (ao, x, y) => ao * (1 - 0.6 * bump(bite(x, y), 0.007))),
+  neck: mesh(neck, [-0.35, -1.35, -0.4], [0.35, -0.1, 0.25], 0.035, nothing),
+  sweater: mesh(sweater, [-1.62, -2.6, -0.6], [1.62, -0.55, 0.5], 0.042, sweater),
 };
 
 const chunks = [], views = [], accessors = [], meshes = [], nodes = [];
@@ -258,4 +273,8 @@ const glb = Buffer.concat([u32(0x46546c67, 2, 28 + head.length + offset, head.le
 const out = path.resolve(import.meta.dirname, "../public/models/character.glb");
 mkdirSync(path.dirname(out), { recursive: true });
 writeFileSync(out, glb);
+// Browsers cache the model, so its URL carries a content hash.
+const config = path.resolve(import.meta.dirname, "../src/config/avatar.ts");
+const version = createHash("sha256").update(glb).digest("hex").slice(0, 8);
+writeFileSync(config, readFileSync(config, "utf8").replace(/character\.glb(\?v=\w+)?"/, `character.glb?v=${version}"`));
 console.log(`public/models/character.glb ${(glb.length / 1024).toFixed(0)} KB`);

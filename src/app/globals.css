@@ -319,6 +319,11 @@ button:not(:disabled) {
     line-height: 1.3;
   }
 }
+@media (max-height: 700px) {
+  .role {
+    bottom: var(--edge);
+  }
+}
 /* Both words share one cell; the hidden one sits higher and is masked into violet. */
 .swap {
   display: grid;

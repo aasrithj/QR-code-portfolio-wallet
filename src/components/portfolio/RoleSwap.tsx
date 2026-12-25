@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type Ref } from "react";
 import { HERO } from "@/config/portfolio";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 
 /** Two job titles trade places letter by letter; the one behind fades into violet. */
-export function RoleSwap() {
+export function RoleSwap({ ref }: { ref?: Ref<HTMLParagraphElement> }) {
   const reducedMotion = useReducedMotion();
   const [front, setFront] = useState(0);
   useEffect(() => {
@@ -14,7 +14,7 @@ export function RoleSwap() {
     return () => clearInterval(t);
   }, [reducedMotion]);
   return (
-    <p className="role">
+    <p ref={ref} className="role">
       <span className="lead">{HERO.before}</span>
       <span className="sr-only"> developer and designer </span>
       <span className="swap" aria-hidden="true">

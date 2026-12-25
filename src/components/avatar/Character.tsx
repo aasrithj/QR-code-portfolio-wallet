@@ -5,6 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef, type RefObject } from "react";
 import { MathUtils, type Group, type Mesh } from "three";
 import { CHARACTER_URL } from "@/config/avatar";
+import { Pin } from "./Pin";
 import { rimMaterial } from "./rim";
 import type { LookTarget } from "./useLookTarget";
 
@@ -15,7 +16,20 @@ type Part = "face" | "hair" | "brows" | "teeth" | "neck" | "sweater";
 /** Slightly lowered is his resting look. More negative is wider open. */
 const LID_REST = -0.42;
 const LID_WIDE = -0.72;
-const LID_SHUT = 0.55;
+/** Far enough to meet the lower lid. */
+const LID_SHUT = 0.98;
+
+/** A blink, in seconds: lids drop quickly, touch, then lift more slowly. */
+const CLOSE = 0.13;
+const HOLD = 0.01;
+const OPEN = 0.25;
+
+/** How closed the lids are (0 to 1) `t` seconds into a blink. Eased at both ends so nothing snaps. */
+function blinkAmount(t: number): number {
+  if (t <= 0 || t >= CLOSE + HOLD + OPEN) return 0;
+  if (t < CLOSE) return MathUtils.smoothstep(t, 0, CLOSE);
+  return 1 - MathUtils.smoothstep(t, CLOSE + HOLD, CLOSE + HOLD + OPEN);
+}
 
 interface CharacterProps {
   look: RefObject<LookTarget>;
@@ -32,14 +46,15 @@ export function Character({ look, reducedMotion, greet }: CharacterProps) {
   const brows = useRef<Group>(null);
   const lids = useRef<(Group | null)[]>([]);
   const eyes = useRef<(Group | null)[]>([]);
-  const state = useRef({ x: 0, y: 0, seen: greet, at: -9, lid: LID_REST });
+  const glints = useRef<(Mesh | null)[]>([]);
+  const state = useRef({ x: 0, y: 0, seen: greet, at: -9, lid: LID_REST, blink: 1.8 });
 
   const mat = useMemo(() => {
     const skin = { color: "#b9774f", roughness: 0.55 };
     return {
       face: rimMaterial(skin, { strength: 0.8, power: 3 }),
       lid: rimMaterial({ ...skin, vertexColors: false, color: "#a96a45" }, { strength: 0 }),
-      neck: rimMaterial({ ...skin, color: "#a56843" }, { strength: 0.5 }),
+      neck: rimMaterial(skin, { strength: 0.5 }),
       hair: rimMaterial({ color: "#1a1416", roughness: 0.55, clearcoat: 0.15, clearcoatRoughness: 0.5 }, { strength: 1.2, power: 2.8 }),
       brows: rimMaterial({ color: "#110c0e", roughness: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.35 }, { strength: 0.15 }),
       teeth: rimMaterial({ color: "#f4eef6", roughness: 0.3, clearcoat: 0.4 }, { strength: 0 }),
@@ -71,12 +86,17 @@ export function Character({ look, reducedMotion, greet }: CharacterProps) {
       body.current.rotation.y = s.x * 0.07;
     }
     if (head.current) head.current.position.y = -0.55 + breath * 0.011;
-    if (brows.current) brows.current.position.y = ease * 0.055 + Math.max(0, s.y) * 0.015;
+    // Blinks come at uneven intervals, now and then two in a row.
+    if (now > s.blink + CLOSE + HOLD + OPEN) s.blink = now + (Math.random() < 0.15 ? 0.08 : 2.4 + Math.random() * 3.2);
+    const shut = still ? 0 : blinkAmount(now - s.blink);
+    if (brows.current) brows.current.position.y = ease * 0.055 + Math.max(0, s.y) * 0.015 - shut * 0.008;
     for (const e of eyes.current) e?.rotation.set(-s.y * 0.3, s.x * 0.36, 0);
-    const blinking = !still && (now + 1.2) % 4.4 < 0.13;
     const rest = LID_REST - s.y * 0.12;
-    s.lid = blinking ? LID_SHUT : MathUtils.damp(s.lid, MathUtils.lerp(rest, LID_WIDE, ease), 22, dt);
-    lids.current.forEach((l, i) => l?.rotation.set(s.lid, 0, i ? 0.08 : -0.08));
+    s.lid = MathUtils.damp(s.lid, MathUtils.lerp(rest, LID_WIDE, ease), 12, dt);
+    const lid = MathUtils.lerp(s.lid, LID_SHUT, shut);
+    // The sparkle sits proud of the eye, so it has to go as the lid passes over it.
+    for (const g of glints.current) g?.scale.setScalar(Math.max(0.001, 1 - MathUtils.smoothstep(lid, -0.36, -0.12)));
+    lids.current.forEach((l, i) => l?.rotation.set(lid, 0, i ? 0.08 : -0.08));
   });
 
   const part = (name: Part, extra?: { ref?: RefObject<Group | null> }) => {
@@ -94,6 +114,7 @@ export function Character({ look, reducedMotion, greet }: CharacterProps) {
       <group ref={body}>
         {part("sweater")}
         {part("neck")}
+        <Pin />
       </group>
       {/* Pivot at the top of the neck. */}
       <group ref={head} position={[0, -0.55, 0]}>
@@ -121,7 +142,12 @@ export function Character({ look, reducedMotion, greet }: CharacterProps) {
                   <meshBasicMaterial color="#080406" />
                 </mesh>
               </group>
-              <mesh position={[0.035, 0.03, EYE.r - 0.006]}>
+              <mesh
+                ref={(m) => {
+                  glints.current[i] = m;
+                }}
+                position={[0.035, 0.03, EYE.r - 0.006]}
+              >
                 <sphereGeometry args={[0.017, 16, 12]} />
                 <meshBasicMaterial color="#ffffff" toneMapped={false} />
               </mesh>

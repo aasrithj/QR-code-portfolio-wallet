@@ -74,6 +74,7 @@ export function CardExperience() {
   // Tell the camera which part of the screen is free of UI.
   const main = useRef<HTMLElement>(null);
   const hello = useRef<HTMLHeadingElement>(null);
+  const role = useRef<HTMLParagraphElement>(null);
   const panel = useRef<HTMLElement>(null);
   const [insets, setInsets] = useState<Insets>({ top: 170, right: 0, bottom: 0, left: 0 });
   useEffect(() => {
@@ -87,12 +88,12 @@ export function CardExperience() {
         next.top = bar * 0.8;
         if (wide) Object.assign(next, { right: box.width - panel.current.offsetLeft, bottom: box.height * 0.12 });
         else next.bottom = box.height - panel.current.offsetTop + 4;
-      }
+      } else if (!wide) next.bottom = box.height - role.current!.offsetTop; // keeps his pin clear of the text
       setInsets((p) => ((Object.keys(p) as (keyof Insets)[]).every((k) => p[k] === next[k]) ? p : next));
     };
     measure();
     const ro = new ResizeObserver(measure);
-    for (const el of [main.current, top.current, hello.current, panel.current]) if (el) ro.observe(el);
+    for (const el of [main.current, top.current, hello.current, role.current, panel.current]) if (el) ro.observe(el);
     return () => ro.disconnect();
   }, [section]);
 
@@ -125,7 +126,7 @@ export function CardExperience() {
       <h1 ref={hello} className="hello">
         <span className="lead">Hello! I&apos;m</span> <span className="name">Aasrith</span> <span className="name">Jangala</span>
       </h1>
-      <RoleSwap />
+      <RoleSwap ref={role} />
 
       <div className="rail" inert={section !== null}>
         {SOCIALS.map((l) => (
