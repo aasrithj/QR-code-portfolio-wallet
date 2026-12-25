@@ -208,4 +208,4 @@ Full steps in `docs/avatar-pipeline.md`.
 - [ ] Check on an iPhone: frame rate, motion prompt on first tap, PNG/SVG download, share sheet, and recovery after WebGL context loss.
 
 ## Completed
-Config, wallet signers, QR, avatar code, UI and tests (Kiro waves 1 to 6), then request validation, the JWT length limit, signing-chain checks, share/copy fallback, motion-permission gating, the move to Claude Code, and the one-screen character-stage redesign (which replaced a 3D desk).
+Config, wallet signers, QR, avatar code, UI and tests (waves 1 to 6), then request validation, the JWT length limit, signing-chain checks, share/copy fallback, motion-permission gating, and the one-screen character-stage redesign (which replaced a 3D desk).

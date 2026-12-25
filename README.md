@@ -2,7 +2,7 @@
 
 A phone-first business card for Aasrith Jangala. The whole portfolio is one screen: a 3D character of Aasrith on a dark stage, with a menu for about, journey, awards, work and contact. It also has Apple Wallet and Google Wallet passes whose QR code opens https://aasrithjangala.xyz. The same page is served at `/` and `/card`.
 
-The spec is in [docs/spec.md](docs/spec.md). Claude Code guidance is in [CLAUDE.md](CLAUDE.md), with path-scoped rules and hooks in [`.claude/`](.claude/).
+The spec is in [docs/spec.md](docs/spec.md).
 
 ## Quick start
 

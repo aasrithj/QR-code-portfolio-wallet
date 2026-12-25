@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * UI checks (run by .claude/hooks/post-edit.mjs):
+ * UI checks (npm run check:ui):
  *  - every href in src/config/links.ts is https:// or mailto:
  *  - every <button> and <a> in src/components has min-h-[44px] and min-w-[44px]
  *  - components that animate handle prefers-reduced-motion

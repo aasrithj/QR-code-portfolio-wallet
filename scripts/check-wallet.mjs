@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Static checks for src/server/wallet (run by .claude/hooks/post-edit.mjs):
+ * Static checks for src/server/wallet (npm run check:wallet):
  *  - no PEM key/certificate material in source
  *  - every module imports "server-only"
  *  - Google barcode type is "QR_CODE" (not qrCode/qrcode)

@@ -26,7 +26,7 @@ const appleSchema = z.object({
   APPLE_PASS_KEY_PASSPHRASE: z.string().optional(),
 });
 
-/** Names used before the move to Claude Code. Still read so existing deployments keep working. */
+/** Older names. Still read so existing deployments keep working. */
 const LEGACY_NAMES: Record<string, string> = {
   GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: "GOOGLE_WALLET_PRIVATE_KEY",
   APPLE_WWDR_CERT_PEM: "APPLE_WWDR_CERT_BASE64",
