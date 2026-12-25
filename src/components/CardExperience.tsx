@@ -2,15 +2,18 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { CARD } from "@/config/card";
-import { JOURNEY, PROJECTS, SECTIONS, type SectionId, type Skill } from "@/config/portfolio";
+import { CONTACT_EMAIL, SITE_HOST } from "@/config/links";
+import { PROJECTS, type SectionId, type Skill } from "@/config/portfolio";
 import { usePlatform } from "@/hooks/usePlatform";
 import type { Insets } from "@/lib/framing";
 import { AvatarErrorBoundary } from "./avatar/AvatarErrorBoundary";
 import { AvatarFallback } from "./avatar/AvatarFallback";
+import { CursorGlow } from "./portfolio/CursorGlow";
 import { Icon } from "./portfolio/Icon";
 import { OutLink } from "./portfolio/OutLink";
+import { RoleSwap } from "./portfolio/RoleSwap";
 import { SectionPanel } from "./portfolio/SectionPanel";
+import { SiteNav } from "./portfolio/SiteNav";
 import { useToast } from "./share-sheet/Toast";
 import { WalletShareModal } from "./share-sheet/WalletShareModal";
 
@@ -28,6 +31,14 @@ function useSaveParam(): boolean {
   );
 }
 
+const SOCIALS = [
+  { id: "github", label: "GitHub" },
+  { id: "linkedin", label: "LinkedIn" },
+  { id: "youtube", label: "YouTube" },
+  { id: "dribbble", label: "Dribbble" },
+  { id: "linktree", label: "Linktree" },
+] as const;
+
 type Stage = "loading" | "3d" | "fallback";
 
 export function CardExperience() {
@@ -44,134 +55,91 @@ export function CardExperience() {
 
   const [stage, setStage] = useState<Stage>("loading");
   const [section, setSection] = useState<SectionId | null>(null);
-  const [project, setProject] = useState(PROJECTS.length - 1); // newest first on the monitor
+  const [project, setProject] = useState(PROJECTS.findIndex((p) => p.id === "real-ai-ze")); // the hackathon winner first
   const [stop, setStop] = useState(0);
   const [skill, setSkill] = useState<Skill>("JavaScript");
 
   const onReady = useCallback(() => setStage((s) => (s === "loading" ? "3d" : s)), []);
   const onUnavailable = useCallback(() => setStage("fallback"), []);
 
-  const pins = useRef<Partial<Record<SectionId, HTMLElement | null>>>({});
-  const lastPin = useRef<SectionId | null>(null);
-  const open = useCallback((id: SectionId) => {
-    lastPin.current ??= id;
-    setSection(id);
-  }, []);
+  const top = useRef<HTMLElement>(null);
+  const burger = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => {
+    // The section's link, or the hamburger when the link is folded away.
+    const link = top.current?.querySelector<HTMLElement>("[data-tab][aria-expanded=true]");
+    (burger.current?.offsetParent ? burger.current : link)?.focus({ preventScroll: true });
     setSection(null);
-    const id = lastPin.current;
-    lastPin.current = null;
-    if (id) requestAnimationFrame(() => pins.current[id]?.focus({ preventScroll: true }));
   }, []);
 
   // Tell the camera which part of the screen is free of UI.
   const main = useRef<HTMLElement>(null);
-  const header = useRef<HTMLElement>(null);
-  const dock = useRef<HTMLDivElement>(null);
+  const hello = useRef<HTMLHeadingElement>(null);
   const panel = useRef<HTMLElement>(null);
-  const [insets, setInsets] = useState<Insets>({ top: 120, right: 0, bottom: 100, left: 0 });
+  const [insets, setInsets] = useState<Insets>({ top: 170, right: 0, bottom: 0, left: 0 });
   useEffect(() => {
     const measure = () => {
       const box = main.current!.getBoundingClientRect();
-      const wide = box.width >= 700;
-      const next: Insets = { top: 12, right: 0, bottom: 12, left: 0 };
+      const wide = box.width >= 600 && box.width >= box.height;
+      const bar = top.current!.offsetHeight;
+      const next: Insets = { top: wide ? bar + box.height * 0.035 : hello.current!.offsetTop + hello.current!.offsetHeight + 6, right: 0, bottom: 0, left: 0 };
       if (panel.current) {
         // offset* ignores the slide-in transform, so the camera heads straight for the final position.
-        if (wide) next.right = box.width - panel.current.offsetLeft;
-        else next.bottom = box.height - panel.current.offsetTop + 8;
-      } else if (wide) {
-        next.left = dock.current!.offsetWidth;
-      } else {
-        next.top = header.current!.offsetHeight;
-        next.bottom = dock.current!.offsetHeight;
+        next.top = bar * 0.8;
+        if (wide) Object.assign(next, { right: box.width - panel.current.offsetLeft, bottom: box.height * 0.12 });
+        else next.bottom = box.height - panel.current.offsetTop + 4;
       }
-      setInsets((p) => (p.top === next.top && p.right === next.right && p.bottom === next.bottom && p.left === next.left ? p : next));
+      setInsets((p) => ((Object.keys(p) as (keyof Insets)[]).every((k) => p[k] === next[k]) ? p : next));
     };
     measure();
     const ro = new ResizeObserver(measure);
-    for (const el of [main.current, header.current, dock.current, panel.current]) if (el) ro.observe(el);
+    for (const el of [main.current, top.current, hello.current, panel.current]) if (el) ro.observe(el);
     return () => ro.disconnect();
   }, [section]);
 
-  const screen = section === "journey" ? PROJECTS.find((p) => p.id === JOURNEY[stop]!.project)!.image : PROJECTS[project]!.image;
-
   return (
-    <main ref={main} data-stage={stage} data-section={section ?? "home"} className="stage text-ink">
+    <main ref={main} data-stage={stage} data-section={section ?? "home"} className="stage">
+      <div className="halo" aria-hidden="true" />
       {stage === "fallback" ? (
         <div className="absolute inset-0">
           <AvatarFallback />
         </div>
       ) : (
-        <div className="absolute inset-0 transition-opacity duration-500 motion-reduce:transition-none" style={{ opacity: stage === "loading" ? 0 : 1 }}>
+        <div className="absolute inset-0 transition-opacity duration-700 motion-reduce:transition-none" style={{ opacity: stage === "loading" ? 0 : 1 }}>
           <AvatarErrorBoundary onError={onUnavailable}>
-            <SceneCanvas
-              section={section}
-              onSection={(id) => (id === "work" && section === "work" ? setProject((p) => (p + 1) % PROJECTS.length) : open(id))}
-              onCard={() => setShareOpen(true)}
-              screen={screen}
-              stop={stop}
-              skill={section === "skills" ? skill : null}
-              onSkill={setSkill}
-              insets={insets}
-              pins={pins}
-              onReady={onReady}
-              onUnavailable={onUnavailable}
-            />
+            <SceneCanvas section={section} onSection={setSection} skill={skill} onSkill={setSkill} insets={insets} onReady={onReady} onUnavailable={onUnavailable} />
           </AvatarErrorBoundary>
         </div>
       )}
 
-      <header ref={header} className="title pt-safe" inert={section !== null}>
-        <h1 className="font-display font-extrabold">{CARD.name}</h1>
-        <p>Full-stack developer.{stage !== "fallback" && " Tap anything on my desk."}</p>
+      <header ref={top} className="topbar pt-safe">
+        <span className="host">{SITE_HOST}</span>
+        <OutLink id="email" className="email items-center px-3 text-[16px] font-medium">
+          {CONTACT_EMAIL}
+        </OutLink>
+        <button type="button" onClick={() => setShareOpen(true)} className="save flex shrink-0 min-h-[44px] min-w-[44px] items-center gap-2 rounded-full bg-accent px-[clamp(10px,4vw,16px)] whitespace-nowrap text-[15px] font-bold text-black active:opacity-80">
+          <Icon name="card" /> Save card
+        </button>
+        <SiteNav section={section} onSection={(s) => (s ? setSection(s) : close())} toggleRef={burger} />
       </header>
 
-      <nav aria-label="Portfolio" className="pins" inert={section !== null}>
-        {SECTIONS.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            ref={(el) => {
-              pins.current[s.id] = el;
-            }}
-            onClick={() => open(s.id)}
-            data-pin={s.id}
-            className="pin min-h-[44px] min-w-[44px]"
-          >
-            <span>{s.label}</span>
-          </button>
-        ))}
-      </nav>
+      <h1 ref={hello} className="hello">
+        <span className="lead">Hello! I&apos;m</span> <span className="name">Aasrith</span> <span className="name">Jangala</span>
+      </h1>
+      <RoleSwap />
 
-      <div ref={dock} className="dock pb-safe" inert={section !== null}>
-        <button
-          type="button"
-          onClick={() => setShareOpen(true)}
-          className="flex h-[52px] min-h-[44px] min-w-[44px] flex-1 items-center justify-center gap-2 rounded-2xl bg-tie px-4 text-[17px] font-bold text-white active:opacity-80"
-        >
-          <Icon name="card" /> Save my card
-        </button>
-        <OutLink id="coffee-chat" className="glass flex items-center justify-center gap-2 rounded-2xl bg-white/75 px-4 text-[17px] font-bold active:opacity-80 dark:bg-neutral-900/75">
-          <Icon name="calendar" /> Chat
-        </OutLink>
+      <div className="rail" inert={section !== null}>
+        {SOCIALS.map((l) => (
+          <OutLink key={l.id} id={l.id} label={l.label} className="grid place-items-center active:text-accent">
+            <Icon name={l.id} className="size-[25px]" />
+          </OutLink>
+        ))}
       </div>
 
       {section && (
-        <SectionPanel
-          ref={panel}
-          section={section}
-          onSection={open}
-          onClose={close}
-          project={project}
-          onProject={setProject}
-          stop={stop}
-          onStop={setStop}
-          skill={skill}
-          onSkill={setSkill}
-          has3d={stage !== "fallback"}
-        />
+        <SectionPanel ref={panel} section={section} onClose={close} project={project} onProject={setProject} stop={stop} onStop={setStop} skill={skill} onSkill={setSkill} />
       )}
 
+      <CursorGlow />
       <WalletShareModal open={shareOpen} onClose={() => setShareOpen(false)} platform={platform} toast={toast.show} toastNode={toast.node} />
     </main>
   );

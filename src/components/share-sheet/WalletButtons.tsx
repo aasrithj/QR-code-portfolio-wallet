@@ -51,14 +51,14 @@ export function WalletButtons({ platform, onError }: WalletButtonsProps) {
 
   const buttons: Record<WalletId, React.ReactNode> = {
     apple: status?.apple === false ? (
-      <button key="apple" type="button" disabled className={`${base} bg-black text-white`}>
+      <button key="apple" type="button" disabled className={`${base} bg-black text-white ring-1 ring-white/20`}>
         Apple Wallet not configured
       </button>
     ) : (
       <a
         key="apple"
         href="/api/wallet/apple"
-        className={`${base} bg-black text-white dark:ring-1 dark:ring-white/20`}
+        className={`${base} bg-black text-white ring-1 ring-white/20`}
         aria-disabled={status === null}
       >
         <span aria-hidden="true"></span> Add to Apple Wallet
@@ -70,7 +70,7 @@ export function WalletButtons({ platform, onError }: WalletButtonsProps) {
         type="button"
         onClick={addToGoogle}
         disabled={busy || status?.google === false}
-        className={`${base} bg-neutral-800 text-white dark:ring-1 dark:ring-white/20`}
+        className={`${base} bg-black text-white ring-1 ring-white/20`}
       >
         <span aria-hidden="true">G</span>
         {status?.google === false ? "Google Wallet not configured" : busy ? "Opening…" : "Add to Google Wallet"}

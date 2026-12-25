@@ -3,105 +3,113 @@
 /* eslint-disable @next/next/no-img-element -- small pre-sized WebP files */
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import type { LinkId } from "@/config/links";
-import { ABOUT, JOURNEY, JOURNEY_YEAR, PROJECTS, SECTIONS, SKILLS, type SectionId, type Skill } from "@/config/portfolio";
+import { ABOUT, ARENAS, JOURNEY, PROJECTS, SKILLS, type SectionId, type Skill } from "@/config/portfolio";
 import { Icon, type IconName } from "./Icon";
 import { OutLink } from "./OutLink";
 
-const CHIP = "rounded-full px-4 text-[15px] font-semibold transition-colors motion-reduce:transition-none";
-const chip = (on: boolean) => `${CHIP} ${on ? "bg-ink text-paper" : "bg-ink/8 text-ink"}`;
-const PRIMARY = "flex items-center justify-center gap-2 rounded-2xl bg-tie px-5 py-3 text-[16px] font-bold text-white active:opacity-80";
+const chip = (on: boolean) =>
+  `rounded-full px-2 text-[15px] font-semibold transition-colors motion-reduce:transition-none ${on ? "bg-accent text-black" : "bg-ink/8 text-ink"}`;
+const PRIMARY = "flex items-center justify-center gap-2 rounded-full bg-accent px-5 py-3 text-[16px] font-bold text-black active:opacity-80";
+const ROUND = "grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-ink/8 active:bg-ink/20";
 
-function About() {
-  const [i, setI] = useState(0);
+function About({ skill, onSkill }: { skill: Skill; onSkill: (s: Skill) => void }) {
+  const used = PROJECTS.filter((p) => p.stack.includes(skill));
   return (
     <>
       <p className="text-[16px] leading-snug">{ABOUT.text}</p>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        {ABOUT.arenas.map((a, n) => (
-          <button key={a.name} type="button" aria-pressed={i === n} onClick={() => setI(n)} className={`min-h-[44px] min-w-[44px] ${chip(i === n)}`}>
-            {a.name}
+      <p className="mt-2 text-[15px] leading-snug text-soft sideways:mt-1">{ABOUT.extra}</p>
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        {SKILLS.map((s) => (
+          <button key={s} type="button" aria-pressed={s === skill} onClick={() => onSkill(s)} className={`min-h-[44px] min-w-[44px] ${chip(s === skill)}`}>
+            {s}
           </button>
         ))}
       </div>
-      <p className="mt-3 min-h-[4.2em] text-[15px] leading-snug text-soft" aria-live="polite">
-        {ABOUT.arenas[i]!.note}
+      <p className="mt-3 min-h-[2.7em] sideways:mt-2 sideways:min-h-0 text-[14px] leading-snug text-soft" aria-live="polite">
+        {used.length === PROJECTS.length ? `I used ${skill} in all six projects here.` : `I used ${skill} in ${used.map((p) => p.name).join(" and ")}.`}
       </p>
     </>
   );
 }
 
-interface JourneyProps {
-  stop: number;
-  onStop: (n: number) => void;
-  onProject: (id: LinkId) => void;
-}
-
-function Journey({ stop, onStop, onProject }: JourneyProps) {
+function Journey({ stop, onStop }: { stop: number; onStop: (n: number) => void }) {
   const s = JOURNEY[stop]!;
-  const project = PROJECTS.find((p) => p.id === s.project)!;
+  const last = JOURNEY.length - 1;
+  const half = `${50 / JOURNEY.length}%`;
   return (
     <>
-      <div className="relative -mx-1 grid grid-cols-6">
-        <div className="absolute top-[22px] right-[8.33%] left-[8.33%] h-1 -translate-y-1/2 rounded-full bg-ink/15" aria-hidden="true">
+      <div className="relative -mx-1 grid grid-cols-7">
+        <div className="absolute top-[22px] h-[3px] -translate-y-1/2 rounded-full bg-ink/15" style={{ left: half, right: half }} aria-hidden="true">
           <div
-            className="h-full rounded-full bg-tie transition-[width] duration-300 motion-reduce:transition-none"
-            style={{ width: `${(stop / (JOURNEY.length - 1)) * 100}%` }}
+            className="h-full rounded-full bg-linear-to-r from-[#6d3bff] to-accent transition-[width] duration-500 motion-reduce:transition-none"
+            style={{ width: `${(stop / last) * 100}%` }}
           />
         </div>
         {JOURNEY.map((j, n) => (
-          <button
-            key={j.event}
-            type="button"
-            onClick={() => onStop(n)}
-            aria-current={n === stop ? "step" : undefined}
-            aria-label={`${j.when} ${JOURNEY_YEAR}: ${j.event}`}
-            className="relative flex min-h-[44px] min-w-[44px] flex-col items-center"
-          >
+          <button key={j.tick} type="button" onClick={() => onStop(n)} aria-current={n === stop ? "step" : undefined} aria-label={`${j.when}: ${j.title}`} className="relative flex min-h-[44px] min-w-[44px] flex-col items-center">
             <span className="grid h-[44px] place-items-center">
               <span
-                className={`block rounded-full border-[3px] transition-all motion-reduce:transition-none ${
-                  n === stop ? "size-6 border-white bg-tie shadow-[0_0_0_4px_rgb(227_23_47/0.3)]" : n < stop ? "size-4 border-tie bg-tie" : "size-4 border-ink/30 bg-paper"
+                className={`block rounded-full transition-all duration-300 motion-reduce:transition-none ${
+                  n === stop ? "size-5 bg-[#e6d5ff] shadow-[0_0_0_5px_rgb(159_106_255/0.35),0_0_24px_6px_rgb(159_106_255/0.8)]" : n < stop ? "size-3 bg-accent" : "size-3 bg-[#4a4256]"
                 }`}
               />
             </span>
-            <span className={`-mt-1 text-center text-[13px] leading-tight ${n === stop ? "font-bold" : "text-soft"}`}>{j.when}</span>
+            <span className={`-mt-1 text-center text-[13px] leading-none whitespace-nowrap ${n === stop ? "font-bold" : "text-soft"}`}>{j.tick}</span>
           </button>
         ))}
       </div>
-      <div className="mt-3 min-h-[7.4em]" aria-live="polite">
-        <p className="text-[14px] font-semibold text-soft">
-          {s.when} {JOURNEY_YEAR}
-        </p>
-        <h3 className="font-display text-[20px] leading-tight font-bold">{s.event}</h3>
-        <p className="mt-1 text-[15px] leading-snug text-soft">{s.detail}</p>
+      <div className="mt-4 min-h-[8.2em]" aria-live="polite">
+        <p className="text-[14px] font-semibold text-accent">{s.when}</p>
+        <h3 className="mt-0.5 text-[20px] leading-tight font-bold">{s.title}</h3>
+        <p className="mt-1.5 text-[15px] leading-snug text-soft">{s.detail}</p>
       </div>
-      <button
-        type="button"
-        onClick={() => onProject(s.project)}
-        className="flex min-h-[44px] min-w-[44px] w-full items-center gap-3 rounded-2xl bg-ink/8 p-2 pr-4 text-left active:bg-ink/15"
-      >
-        <img src={project.image} alt="" width={1024} height={640} className="h-11 w-[70px] rounded-lg object-cover" />
-        <span className="flex-1 text-[16px] font-semibold">See {project.name}</span>
-        <Icon name="next" />
-      </button>
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={() => onStop(Math.max(0, stop - 1))} disabled={stop === 0} aria-label="Earlier" className={`${ROUND} min-h-[44px] min-w-[44px] disabled:opacity-30`}>
+          <Icon name="prev" />
+        </button>
+        <button type="button" onClick={() => onStop(stop === last ? 0 : stop + 1)} className={`${PRIMARY} min-h-[44px] min-w-[44px] flex-1 py-2.5!`}>
+          {stop === last ? "Start over" : "What happened next"}
+        </button>
+      </div>
     </>
   );
 }
 
-interface WorkProps {
-  index: number;
-  onIndex: (n: number) => void;
-  /** Without WebGL there is no monitor, so the panel shows the picture itself. */
-  showImage: boolean;
+function Awards() {
+  const [id, setId] = useState(ARENAS[0]!.id);
+  const arena = ARENAS.find((a) => a.id === id)!;
+  return (
+    <>
+      <div className="grid grid-cols-3 gap-2 sideways:grid-cols-6 sideways:gap-1">
+        {ARENAS.map((a) => (
+          <button key={a.id} type="button" aria-pressed={a.id === id} onClick={() => setId(a.id)} className={`min-h-[44px] min-w-[44px] sideways:px-0! sideways:text-[13px]! ${chip(a.id === id)}`}>
+            {a.name}
+          </button>
+        ))}
+      </div>
+      <div className="mt-3 min-h-[222px] short:min-h-[204px] sideways:mt-2 sideways:min-h-0" aria-live="polite">
+        <p className="text-[14px] leading-snug text-soft">{arena.role}</p>
+        <ul className="mt-1.5">
+          {arena.awards.map((a) => (
+            <li key={a.result + a.event + a.when} className="flex items-baseline gap-2 border-t border-ink/10 py-[5px] text-[14px] leading-[1.35] short:py-[3px]">
+              <span className={`shrink-0 font-bold ${a.top ? "text-accent" : ""}`}>{a.result}</span>
+              <span className="min-w-0 flex-1 text-ink/85">{a.event}</span>
+              <span className="shrink-0 text-[13px] text-soft">{a.when}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
+  );
 }
 
-function Work({ index, onIndex, showImage }: WorkProps) {
+function Work({ index, onIndex }: { index: number; onIndex: (n: number) => void }) {
   const p = PROJECTS[index]!;
   const go = (d: number) => onIndex((index + d + PROJECTS.length) % PROJECTS.length);
   const startX = useRef<number | null>(null);
   return (
     <div
-      className="touch-pan-y"
+      className="touch-pan-y sideways:grid sideways:grid-cols-[38%_1fr] sideways:gap-x-4"
       onPointerDown={(e) => (startX.current = e.clientX)}
       onPointerUp={(e) => {
         const dx = startX.current === null ? 0 : e.clientX - startX.current;
@@ -110,26 +118,34 @@ function Work({ index, onIndex, showImage }: WorkProps) {
       }}
       onPointerCancel={() => (startX.current = null)}
     >
-      {showImage && <img src={p.image} alt={`Screenshot of ${p.name}`} width={1024} height={640} className="mb-3 h-[22dvh] w-full rounded-2xl object-cover object-top" />}
-      <div className="min-h-[8.6em]" aria-live="polite">
+      <img
+        key={p.id}
+        src={p.image}
+        alt={`Screenshot of ${p.name}`}
+        width={1024}
+        height={640}
+        draggable={false}
+        className="h-[clamp(104px,21dvh,230px)] w-full rounded-2xl object-cover object-top sideways:h-full motion-safe:animate-[fade-in_350ms_ease-out]"
+      />
+      <div className="mt-3 min-h-[8.4em] sideways:mt-0" aria-live="polite">
         <div className="flex items-baseline justify-between gap-3">
-          <h3 className="font-display text-[22px] leading-tight font-bold">{p.name}</h3>
+          <h3 className="text-[21px] leading-tight font-bold">{p.name}</h3>
           <span className="text-[14px] text-soft">
             {index + 1} of {PROJECTS.length}
           </span>
         </div>
-        <p className="text-[14px] font-semibold text-soft">{p.kind}</p>
-        <p className="mt-1.5 text-[15px] leading-snug">{p.blurb}</p>
-        <p className="mt-1.5 text-[14px] text-soft">{p.stack.join(", ")}</p>
+        <p className="text-[14px] font-semibold text-accent">{p.event}</p>
+        <p className="mt-1 text-[15px] leading-snug">{p.blurb}</p>
+        <p className="mt-1 text-[14px] text-soft">{p.stack.join(", ")}</p>
       </div>
-      <div className="mt-3 flex gap-2">
-        <button type="button" onClick={() => go(-1)} aria-label="Previous project" className="grid min-h-[44px] min-w-[44px] w-12 place-items-center rounded-2xl bg-ink/8 active:bg-ink/15">
+      <div className="mt-2 flex gap-2 sideways:col-span-2">
+        <button type="button" onClick={() => go(-1)} aria-label="Previous project" className={`${ROUND} min-h-[44px] min-w-[44px]`}>
           <Icon name="prev" />
         </button>
-        <OutLink id={p.id} className={`${PRIMARY} flex-1`}>
+        <OutLink id={p.id} className={`${PRIMARY} flex-1 py-2.5!`}>
           {p.cta} <Icon name="out" />
         </OutLink>
-        <button type="button" onClick={() => go(1)} aria-label="Next project" className="grid min-h-[44px] min-w-[44px] w-12 place-items-center rounded-2xl bg-ink/8 active:bg-ink/15">
+        <button type="button" onClick={() => go(1)} aria-label="Next project" className={`${ROUND} min-h-[44px] min-w-[44px]`}>
           <Icon name="next" />
         </button>
       </div>
@@ -137,47 +153,14 @@ function Work({ index, onIndex, showImage }: WorkProps) {
   );
 }
 
-function Skills({ skill, onSkill, onProject }: { skill: Skill; onSkill: (s: Skill) => void; onProject: (id: LinkId) => void }) {
-  const used = PROJECTS.filter((p) => p.stack.includes(skill));
-  return (
-    <>
-      <div className="grid grid-cols-3 gap-2">
-        {SKILLS.map((s) => (
-          <button key={s} type="button" aria-pressed={s === skill} onClick={() => onSkill(s)} className={`min-h-[44px] min-w-[44px] px-2! ${chip(s === skill)}`}>
-            {s}
-          </button>
-        ))}
-      </div>
-      <p className="mt-3 text-[15px] text-soft" aria-live="polite">
-        {skill} is in {used.length === PROJECTS.length ? `all ${used.length}` : used.length} of my projects{used.length ? ":" : "."}
-      </p>
-      <ul className="mt-2 grid grid-cols-6 gap-1.5">
-        {PROJECTS.map((p) => {
-          const on = used.includes(p);
-          return (
-            <li key={p.id}>
-              <button
-                type="button"
-                disabled={!on}
-                onClick={() => onProject(p.id)}
-                aria-label={`See ${p.name}`}
-                className={`min-h-[44px] min-w-[44px] h-14 w-full overflow-hidden rounded-xl transition-opacity motion-reduce:transition-none ${on ? "active:opacity-70" : "opacity-15"}`}
-              >
-                <img src={p.image} alt="" width={1024} height={640} className="h-full w-full object-cover" />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </>
-  );
-}
-
 const CONTACTS: { id: LinkId; label: string; icon: IconName }[] = [
   { id: "email", label: "Email", icon: "mail" },
   { id: "linkedin", label: "LinkedIn", icon: "linkedin" },
-  { id: "github", label: "GitHub", icon: "code" },
-  { id: "linktree", label: "Linktree", icon: "tree" },
+  { id: "github", label: "GitHub", icon: "github" },
+  { id: "youtube", label: "YouTube", icon: "youtube" },
+  { id: "dribbble", label: "Dribbble", icon: "dribbble" },
+  { id: "linktree", label: "Linktree", icon: "linktree" },
+  { id: "github-2", label: "Alternate GitHub", icon: "github" },
   { id: "newsletter", label: "Newsletter", icon: "news" },
   { id: "portfolio", label: "Full site", icon: "out" },
 ];
@@ -189,9 +172,9 @@ function Contact() {
       <OutLink id="coffee-chat" className={`${PRIMARY} mt-3`}>
         <Icon name="calendar" /> Schedule a chat
       </OutLink>
-      <div className="mt-2 grid grid-cols-3 gap-2">
+      <div className="mt-2 grid grid-cols-3 gap-2 sideways:grid-cols-5">
         {CONTACTS.map((c) => (
-          <OutLink key={c.id} id={c.id} className="flex flex-col items-center justify-center gap-1 rounded-2xl bg-ink/8 py-2.5 text-[14px] font-semibold active:bg-ink/15">
+          <OutLink key={c.id} id={c.id} className="flex flex-col items-center justify-center gap-1 rounded-2xl bg-ink/8 px-1 py-2 text-center text-[14px] leading-tight font-semibold active:bg-ink/20">
             <Icon name={c.icon} /> {c.label}
           </OutLink>
         ))}
@@ -203,7 +186,6 @@ function Contact() {
 interface SectionPanelProps {
   ref?: Ref<HTMLElement>;
   section: SectionId;
-  onSection: (s: SectionId) => void;
   onClose: () => void;
   project: number;
   onProject: (n: number) => void;
@@ -211,15 +193,13 @@ interface SectionPanelProps {
   onStop: (n: number) => void;
   skill: Skill;
   onSkill: (s: Skill) => void;
-  has3d: boolean;
 }
 
-/** The open section. Sized to its content, so nothing here scrolls on a phone. */
-export function SectionPanel({ ref, section, onSection, onClose, project, onProject, stop, onStop, skill, onSkill, has3d }: SectionPanelProps) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  const i = SECTIONS.findIndex((s) => s.id === section);
-  const next = SECTIONS[(i + 1) % SECTIONS.length]!;
+const TITLES: Record<SectionId, string> = { about: "About me", journey: "My journey", awards: "Awards", work: "My work", contact: "Say hi" };
 
+/** The open section. Sized to its content, so nothing here scrolls on a phone. */
+export function SectionPanel({ ref, section, onClose, project, onProject, stop, onStop, skill, onSkill }: SectionPanelProps) {
+  const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, [section]);
@@ -229,32 +209,20 @@ export function SectionPanel({ ref, section, onSection, onClose, project, onProj
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const openProject = (id: LinkId) => {
-    onProject(PROJECTS.findIndex((p) => p.id === id));
-    onSection("work");
-  };
   const body: Record<SectionId, ReactNode> = {
-    about: <About />,
-    journey: <Journey stop={stop} onStop={onStop} onProject={openProject} />,
-    work: <Work index={project} onIndex={onProject} showImage={!has3d} />,
-    skills: <Skills skill={skill} onSkill={onSkill} onProject={openProject} />,
+    about: <About skill={skill} onSkill={onSkill} />,
+    journey: <Journey stop={stop} onStop={onStop} />,
+    awards: <Awards />,
+    work: <Work index={project} onIndex={onProject} />,
     contact: <Contact />,
   };
-
   return (
-    <section
-      ref={ref}
-      aria-labelledby="panel-title"
-      className="panel glass text-ink bg-white/75 dark:bg-neutral-900/75 motion-safe:animate-[panel-in_380ms_cubic-bezier(0.2,0.9,0.3,1)]"
-    >
-      <div className="mb-2 flex items-center gap-1">
-        <h2 id="panel-title" ref={heading} tabIndex={-1} className="font-display flex-1 text-[26px] leading-none font-extrabold tracking-tight outline-none">
-          {SECTIONS[i]!.label}
+    <section ref={ref} aria-labelledby="panel-title" className="panel glass motion-safe:animate-[panel-in_380ms_cubic-bezier(0.2,0.9,0.3,1)]">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h2 id="panel-title" ref={heading} tabIndex={-1} className="text-[25px] leading-none font-bold outline-none">
+          {TITLES[section]}
         </h2>
-        <button type="button" onClick={() => onSection(next.id)} className="flex min-h-[44px] min-w-[44px] items-center gap-1 rounded-full px-3 text-[15px] font-semibold active:bg-ink/10">
-          {next.label} <Icon name="next" className="size-4" />
-        </button>
-        <button type="button" onClick={onClose} aria-label="Back to the desk" className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-ink/8 active:bg-ink/15">
+        <button type="button" onClick={onClose} aria-label="Close" className={`${ROUND} min-h-[44px] min-w-[44px]`}>
           <Icon name="close" />
         </button>
       </div>
@@ -262,3 +230,4 @@ export function SectionPanel({ ref, section, onSection, onClose, project, onProj
     </section>
   );
 }
+

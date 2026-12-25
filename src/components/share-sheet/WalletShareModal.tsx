@@ -66,17 +66,17 @@ export function WalletShareModal({ open, onClose, platform, toast, toastNode }: 
       aria-labelledby="share-title"
       className="m-0 mt-auto w-full max-w-none bg-transparent p-0 backdrop:bg-black/40 backdrop:backdrop-blur-sm sm:m-auto sm:max-w-md"
     >
-      <div className="glass mx-auto w-full rounded-t-[28px] bg-white/75 px-5 pt-3 pb-safe text-neutral-900 shadow-2xl sm:rounded-[28px] dark:bg-neutral-900/75 dark:text-white">
+      <div className="glass mx-auto w-full rounded-t-[28px] bg-[#15101f]/75 px-5 pt-3 pb-safe text-ink shadow-2xl sm:rounded-[28px]">
         <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-neutral-400/60 short:hidden" aria-hidden="true" />
         <div className="mb-4 flex short:mb-1 items-center justify-between">
-          <h2 id="share-title" className="font-display text-[26px] leading-none font-extrabold tracking-tight">
+          <h2 id="share-title" className="text-[26px] leading-none font-extrabold tracking-tight">
             Save my card
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className={`${tap} flex items-center justify-center rounded-full text-xl text-neutral-500`}
+            className={`${tap} flex items-center justify-center rounded-full text-xl text-soft`}
           >
             ✕
           </button>
@@ -119,28 +119,28 @@ export function WalletShareModal({ open, onClose, platform, toast, toastNode }: 
           <button
             type="button"
             onClick={share}
-            className={`${tap} rounded-xl bg-tie px-4 py-3 font-semibold text-white active:opacity-80`}
+            className={`${tap} rounded-xl bg-accent px-4 py-3 font-semibold text-black active:opacity-80`}
           >
             Share
           </button>
           <button
             type="button"
             onClick={copy}
-            className={`${tap} rounded-xl bg-neutral-200 px-4 py-3 font-semibold text-neutral-900 active:opacity-80 dark:bg-neutral-800 dark:text-white`}
+            className={`${tap} rounded-xl bg-ink/10 px-4 py-3 font-semibold active:opacity-80`}
           >
             Copy link
           </button>
           <a
             href="/api/qr?format=png&download=1"
             download="aasrithjangala-qr.png"
-            className={`${tap} flex items-center justify-center rounded-xl bg-neutral-200 px-4 py-3 text-sm font-medium dark:bg-neutral-800`}
+            className={`${tap} flex items-center justify-center rounded-xl bg-ink/10 px-4 py-3 text-sm font-medium`}
           >
             Download PNG
           </a>
           <a
             href="/api/qr?format=svg&download=1"
             download="aasrithjangala-qr.svg"
-            className={`${tap} flex items-center justify-center rounded-xl bg-neutral-200 px-4 py-3 text-sm font-medium dark:bg-neutral-800`}
+            className={`${tap} flex items-center justify-center rounded-xl bg-ink/10 px-4 py-3 text-sm font-medium`}
           >
             Download SVG
           </a>

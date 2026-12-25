@@ -1,6 +1,6 @@
 # aasrithjangala.xyz digital card
 
-A phone-first business card for Aasrith Jangala. The whole portfolio is one screen: a 3D Aasrith at his desk, where tapping an object opens projects, journey, skills or contact. It also has Apple Wallet and Google Wallet passes whose QR code opens https://aasrithjangala.xyz. The same page is served at `/` and `/card`.
+A phone-first business card for Aasrith Jangala. The whole portfolio is one screen: a 3D character of Aasrith on a dark stage, with a menu for about, journey, awards, work and contact. It also has Apple Wallet and Google Wallet passes whose QR code opens https://aasrithjangala.xyz. The same page is served at `/` and `/card`.
 
 The spec is in [docs/spec.md](docs/spec.md). Claude Code guidance is in [CLAUDE.md](CLAUDE.md), with path-scoped rules and hooks in [`.claude/`](.claude/).
 
@@ -13,7 +13,7 @@ cp .env.example .env.local         # fill in wallet credentials
 npm run dev
 ```
 
-The site works without credentials. The wallet buttons show "not configured". Edit the bio, journey, projects and skills in `src/config/portfolio.ts`. The character is built in code; to swap in a rigged model, follow [docs/avatar-pipeline.md](docs/avatar-pipeline.md).
+The site works without credentials. The wallet buttons show "not configured". Edit the bio, journey, awards, projects and skills in `src/config/portfolio.ts`. The character is generated: change `scripts/build-character.mjs`, then run `node scripts/build-character.mjs`. No Blender is needed. To swap in a rigged model instead, follow [docs/avatar-pipeline.md](docs/avatar-pipeline.md).
 
 ## Scripts
 

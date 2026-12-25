@@ -15,7 +15,7 @@ describe("link registry", () => {
     const labels = LINKS.map((l) => l.label);
     for (const name of [
       "Portfolio", "HealthSync", "Space LifeSpan", "CalmWeb AI", "Real-AI-ze", "Left Aboard", "NocturneNight",
-      "GitHub", "LinkedIn", "Email", "Linktree", "Coffee Chat", "Weekly Newsletter",
+      "GitHub", "LinkedIn", "Email", "YouTube", "Dribbble", "Linktree", "Coffee Chat", "Weekly Newsletter",
     ]) expect(labels).toContain(name);
     expect(LINKS.find((l) => l.id === "email")?.href).toBe("mailto:aasrithj2012@gmail.com");
     expect(LINKS.find((l) => l.id === "portfolio")?.href).toBe("https://aasrithjangala.xyz");

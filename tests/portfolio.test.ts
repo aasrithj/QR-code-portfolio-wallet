@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { LINKS } from "@/config/links";
-import { JOURNEY, PROJECTS, SKILLS } from "@/config/portfolio";
+import { ARENAS, JOURNEY, PROJECTS, SKILLS } from "@/config/portfolio";
 import { frameShot } from "@/lib/framing";
 
 describe("portfolio content", () => {
@@ -15,8 +15,13 @@ describe("portfolio content", () => {
     for (const p of PROJECTS) expect(existsSync(path.join("public", p.image)), p.image).toBe(true);
   });
 
-  it("links every journey step to a project", () => {
-    for (const j of JOURNEY) expect(PROJECTS.some((p) => p.id === j.project), j.event).toBe(true);
+  it("fits seven 44px timeline steps on the narrowest phone", () => {
+    expect(JOURNEY.length).toBeLessThanOrEqual(7);
+  });
+
+  it("lists the full set of awards", () => {
+    const count = (id: string) => ARENAS.find((a) => a.id === id)!.awards.length;
+    expect([count("mun"), count("fbla"), count("tsa"), count("debate"), count("vex"), count("innovation")]).toEqual([6, 1, 4, 1, 3, 4]);
   });
 
   it("lists only skills that at least one project uses", () => {

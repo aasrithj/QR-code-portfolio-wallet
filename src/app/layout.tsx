@@ -1,12 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Outfit } from "next/font/google";
+import { Archivo, Outfit } from "next/font/google";
 import type { ReactNode } from "react";
 import { CARD } from "@/config/card";
 import { SITE_URL } from "@/config/links";
 import "./globals.css";
 
-/** Same display face as aasrithjangala.xyz. Body text stays on the system font. */
+/** Outfit is the site font. Archivo's expanded width is only for the name and the swapping role. */
 const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit" });
+const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -26,15 +27,13 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#73b4ea" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b1e36" },
-  ],
+  colorScheme: "dark",
+  themeColor: "#040306",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={outfit.variable}>
+    <html lang="en" className={`${outfit.variable} ${archivo.variable}`}>
       <body>{children}</body>
     </html>
   );

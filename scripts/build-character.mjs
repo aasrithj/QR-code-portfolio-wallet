@@ -1,0 +1,261 @@
+#!/usr/bin/env node
+/**
+ * Sculpts the 3D character and writes public/models/character.glb.
+ *
+ *   node scripts/build-character.mjs
+ *
+ * Each part is a signed distance function (negative inside). Parts are blended with smooth unions, as in
+ * digital clay, then meshed with surface nets. Normals come from the exact function and ambient occlusion is
+ * baked into vertex colours, so a small mesh still shades like a render.
+ *
+ * Units: the head is about 1.2 tall and centred on the origin. +z faces the viewer.
+ */
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+const { abs, min, max, hypot, sin, cos } = Math;
+const clamp = (v, a, b) => max(a, min(b, v));
+const mix = (a, b, t) => a + (b - a) * t;
+const step = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const join = (a, b, k) => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25; };
+const both = (a, b, k) => -join(-a, -b, k);
+const cut = (a, b, k) => both(a, -b, k);
+
+/** Soft raised ridge, for adding to a distance without creasing it. */
+const bump = (v, w) => Math.exp(-(v * v) / (w * w));
+
+const box3 = (x, y, z, bx, by, bz, r) => {
+  const qx = abs(x) - bx + r, qy = abs(y) - by + r, qz = abs(z) - bz + r;
+  return hypot(max(qx, 0), max(qy, 0), max(qz, 0)) + min(max(qx, qy, qz), 0) - r;
+};
+const box2 = (x, y, bx, by, r) => {
+  const qx = abs(x) - bx + r, qy = abs(y) - by + r;
+  return hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - r;
+};
+const egg = (x, y, z, rx, ry, rz) => {
+  const k0 = hypot(x / rx, y / ry, z / rz), k1 = hypot(x / (rx * rx), y / (ry * ry), z / (rz * rz));
+  return k1 < 1e-6 ? -min(rx, ry, rz) : (k0 * (k0 - 1)) / k1;
+};
+/** Capsule from a to b whose radius goes from r0 to r1. */
+const cone = (x, y, z, a, b, r0, r1) => {
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+  const t = clamp(((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz), 0, 1);
+  return hypot(x - a[0] - dx * t, y - a[1] - dy * t, z - a[2] - dz * t) - mix(r0, r1, t);
+};
+
+// ---------------------------------------------------------------- head
+const EYE = { x: 0.205, y: 0.075, z: 0.35, r: 0.158 };
+
+const skull = (x, y, z) => {
+  const w = 1 - 0.05 * step(-0.05, -0.6, y) - 0.03 * step(0.2, 0.6, y);
+  let d = box3(x / w, y, z, 0.53, 0.61, 0.47, 0.41);
+  d = join(d, hypot(abs(x) - 0.25, y + 0.2, z - 0.24) - 0.21, 0.16); // cheeks
+  return join(d, egg(x, y + 0.49, z - 0.3, 0.2, 0.1, 0.15), 0.14); // chin
+};
+
+/** Outline of the grin in the xy plane: wider and higher on his left. */
+const mouth2 = (x, y) => {
+  const u = x - 0.025;
+  return box2(u, y + 0.325 - u * u * 1.25 - u * 0.12, 0.2, 0.078 + u * 0.06, 0.074);
+};
+
+const ear = (x, y, z) => {
+  const s = abs(x), c = cos(0.5), n = sin(0.5);
+  const px = s - 0.6, py = y - 0.0, pz = z + 0.03;
+  const ex = px * c + pz * n, ez = -px * n + pz * c; // turned towards the viewer
+  let d = egg(ex, py, ez, 0.155, 0.19, 0.07);
+  d = cut(d, egg(ex - 0.012, py - 0.012, ez - 0.075, 0.108, 0.138, 0.06), 0.035);
+  const fold = abs(egg(ex + 0.02, py + 0.005, ez - 0.02, 0.07, 0.092, 0.2)) - 0.012;
+  return join(d, max(fold, abs(ez - 0.02) - 0.018), 0.03);
+};
+
+const face = (x, y, z) => {
+  let d = join(skull(x, y, z), ear(x, y, z), 0.05);
+  d = join(d, egg(x, y + 0.085, z - 0.52, 0.092, 0.082, 0.1), 0.05); // nose
+  d = join(d, cone(x, y, z, [0, 0.18, 0.42], [0, 0, 0.485], 0.045, 0.05), 0.08); // bridge
+  const ex = abs(x) - EYE.x;
+  d = join(d, cone(abs(x), y, z, [0.1, 0.235, 0.4], [0.31, 0.24, 0.33], 0.07, 0.06), 0.09); // brow bone
+  const rho = hypot(ex, y - EYE.y);
+  if (z > 0.2) d -= 0.016 * bump(rho - EYE.r - 0.012, 0.024) * step(0.02, -0.08, y - EYE.y); // lower lids
+  // Open the socket towards the viewer, or the skin covers the edge of the eyeball.
+  d = cut(d, cone(abs(x), y, z, [EYE.x, EYE.y, EYE.z], [EYE.x, EYE.y, EYE.z + 0.3], EYE.r - 0.004, EYE.r - 0.004), 0.04);
+  if (z > 0.1) {
+    const m = mouth2(x, y);
+    d -= 0.02 * bump(m - 0.024, 0.026); // lips
+    d = cut(d, both(m, -skull(x, y, z) - 0.09, 0.02), 0.035);
+  }
+  return d;
+};
+
+const teeth = (x, y, z) => {
+  if (z < 0) return 1;
+  const s = skull(x, y, z);
+  return both(both(s + 0.022, -s - 0.1, 0.02), mouth2(x, y) - 0.02, 0.02);
+};
+
+const brows = (x, y, z) => {
+  if (z < 0) return 1;
+  const s = abs(x), u = s - 0.215, tilt = x > 0 ? 0.16 : 0.02; // one brow slightly raised
+  const v = y - 0.292 - (x > 0 ? 0.02 : 0) - u * tilt + u * u * 0.9;
+  return both(abs(skull(x, y, z) - 0.028) - 0.027, box2(u, v, 0.145, 0.025 - u * 0.04, 0.016), 0.016);
+};
+
+// ---------------------------------------------------------------- hair
+const wobble = (n) => { const v = sin(n * 127.1 + 11.7) * 43758.5453; return (v - Math.floor(v)) * 2 - 1; };
+/** Tousled locks: [root, bend, tip, radius]. Volume on top, fringe swept over the forehead. */
+const LOCKS = [];
+[
+  // count, half width, root y, root z, rise, forward, tip drop, radius
+  [7, 0.44, 0.54, 0.24, 0.12, 0.25, -0.1, 0.14],
+  [7, 0.42, 0.58, 0.14, 0.24, 0.26, 0.15, 0.15],
+  [6, 0.4, 0.6, -0.02, 0.28, 0.12, 0.27, 0.16],
+  [6, 0.38, 0.56, -0.19, 0.22, -0.02, 0.2, 0.16],
+  [5, 0.36, 0.46, -0.33, 0.14, -0.1, 0.05, 0.17],
+].forEach(([n, half, y, z, rise, fwd, drop, r], row) => {
+  for (let i = 0; i < n; i++) {
+    const t = (i / (n - 1)) * 2 - 1, a = wobble(row * 13 + i), b = wobble(row * 29 + i * 5 + 3);
+    const side = 1 - 0.45 * t * t, x = t * half, ry = y * (1 - 0.16 * t * t);
+    LOCKS.push([
+      [x, ry, z * side],
+      [x * 1.1 + 0.03 + a * 0.04, ry + rise * side + b * 0.035, (z + fwd * 0.7) * side],
+      [x * 1.05 - 0.07 - 0.07 * t + a * 0.05, ry + drop + b * 0.06, (z + fwd) * side + (row ? 0.05 : 0.02)],
+      r * (1 + a * 0.14),
+    ]);
+  }
+});
+
+const hair = (x, y, z) => {
+  const s = skull(x, y, z);
+  // Hairline: high on the forehead, down the sideburns, low at the back.
+  const front = step(0.02, 0.3, z), line = mix(mix(-0.35, -0.02, step(-0.35, 0.0, z)), 0.42, front);
+  let d = both(s - 0.045, line - y, 0.06);
+  d = max(d, -s - 0.08);
+  for (const [a, b, c, r] of LOCKS) {
+    if (hypot(x - b[0], y - b[1], z - b[2]) > 0.62) continue;
+    d = join(d, min(cone(x, y, z, a, b, r, r * 0.92), cone(x, y, z, b, c, r * 0.92, r * 0.5)), 0.06);
+  }
+  return d;
+};
+
+// ---------------------------------------------------------------- body
+const neck = (x, y, z) => cone(x, y, z, [0, -0.4, -0.06], [0, -0.95, -0.08], 0.23, 0.24);
+const sweater = (x, y, z) => {
+  const s = abs(x);
+  let d = box3(x, y + 1.83, z + 0.06, 0.66, 0.95, 0.4, 0.38);
+  d = join(d, cone(s, y, z, [0, -0.96, -0.08], [0.68, -1.13, -0.08], 0.27, 0.3), 0.16); // shoulders
+  d = join(d, cone(s, y, z, [0.76, -1.17, -0.08], [1.17, -2.45, 0.06], 0.3, 0.27), 0.07); // arms
+  return d;
+};
+
+const everything = (x, y, z) => min(face(x, y, z), hair(x, y, z), brows(x, y, z), teeth(x, y, z), neck(x, y, z), sweater(x, y, z));
+
+// ---------------------------------------------------------------- meshing (surface nets)
+function mesh(sdf, lo, hi, cell) {
+  const n = lo.map((v, i) => Math.ceil((hi[i] - v) / cell) + 1);
+  const at = (i, j, k) => i + n[0] * (j + n[1] * k);
+  const f = new Float32Array(n[0] * n[1] * n[2]);
+  for (let k = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) f[at(i, j, k)] = sdf(lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell);
+  const id = new Int32Array(f.length).fill(-1);
+  const pos = [], tri = [];
+  const grad = (x, y, z, e = 0.002) => {
+    const g = [sdf(x + e, y, z) - sdf(x - e, y, z), sdf(x, y + e, z) - sdf(x, y - e, z), sdf(x, y, z + e) - sdf(x, y, z - e)];
+    const l = hypot(...g) || 1;
+    return [g[0] / l, g[1] / l, g[2] / l, l / (2 * e)];
+  };
+  const edges = [];
+  for (let a = 0; a < 8; a++) for (const b of [1, 2, 4]) if (!(a & b)) edges.push([a, a | b]);
+  for (let k = 0; k < n[2] - 1; k++) for (let j = 0; j < n[1] - 1; j++) for (let i = 0; i < n[0] - 1; i++) {
+    const v = [];
+    let inside = 0;
+    for (let c = 0; c < 8; c++) { v[c] = f[at(i + (c & 1), j + ((c >> 1) & 1), k + (c >> 2))]; if (v[c] < 0) inside++; }
+    if (inside === 0 || inside === 8) continue;
+    const p = [0, 0, 0];
+    let count = 0;
+    for (const [a, b] of edges) if (v[a] < 0 !== v[b] < 0) {
+      const t = v[a] / (v[a] - v[b]);
+      for (let d = 0; d < 3; d++) p[d] += ((a >> d) & 1) + t * (((b >> d) & 1) - ((a >> d) & 1));
+      count++;
+    }
+    let q = [i, j, k].map((c, d) => lo[d] + (c + p[d] / count) * cell);
+    for (let it = 0; it < 2; it++) { // pull onto the true surface
+      const g = grad(...q), s = clamp(sdf(...q) / max(g[3], 0.5), -cell / 2, cell / 2);
+      q = q.map((c, d) => c - g[d] * s);
+    }
+    id[at(i, j, k)] = pos.length / 3;
+    pos.push(...q);
+  }
+  for (let k = 1; k < n[2] - 1; k++) for (let j = 1; j < n[1] - 1; j++) for (let i = 1; i < n[0] - 1; i++) {
+    const a = f[at(i, j, k)] < 0;
+    const faces = [[f[at(i + 1, j, k)] < 0, [0, 1, 0], [0, 0, 1]], [f[at(i, j + 1, k)] < 0, [0, 0, 1], [1, 0, 0]], [f[at(i, j, k + 1)] < 0, [1, 0, 0], [0, 1, 0]]];
+    for (const [b, u, w] of faces) if (a !== b) {
+      const q = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([s, t]) => id[at(i - s * u[0] - t * w[0], j - s * u[1] - t * w[1], k - s * u[2] - t * w[2])]);
+      if (q.includes(-1)) continue;
+      if (a) tri.push(q[0], q[1], q[2], q[0], q[2], q[3]); else tri.push(q[0], q[2], q[1], q[0], q[3], q[2]);
+    }
+  }
+  const nor = [], ao = [];
+  for (let i = 0; i < pos.length; i += 3) {
+    const [x, y, z] = pos.slice(i, i + 3), g = grad(x, y, z, 0.004);
+    nor.push(g[0], g[1], g[2]);
+    let occ = 0, w = 1;
+    for (const h of [0.02, 0.05, 0.1, 0.18, 0.3]) { occ += w * max(0, h - everything(x + g[0] * h, y + g[1] * h, z + g[2] * h)) / h; w *= 0.8; }
+    ao.push(clamp(1 - occ * 0.33, 0.14, 1));
+  }
+  return { pos, nor, ao, tri };
+}
+
+// ---------------------------------------------------------------- GLB
+const parts = {
+  face: mesh(face, [-0.85, -0.75, -0.6], [0.85, 0.75, 0.75], 0.017),
+  hair: mesh(hair, [-0.95, -0.5, -0.8], [0.9, 1.15, 0.9], 0.025),
+  brows: mesh(brows, [-0.5, 0.1, 0.2], [0.5, 0.5, 0.65], 0.012),
+  teeth: mesh(teeth, [-0.35, -0.5, 0.2], [0.35, -0.12, 0.62], 0.012),
+  neck: mesh(neck, [-0.35, -1.35, -0.4], [0.35, -0.1, 0.25], 0.035),
+  sweater: mesh(sweater, [-1.62, -2.6, -0.6], [1.62, -0.55, 0.5], 0.042),
+};
+
+const chunks = [], views = [], accessors = [], meshes = [], nodes = [];
+let offset = 0;
+const add = (typed, target, extra) => {
+  const buf = Buffer.from(typed.buffer, typed.byteOffset, typed.byteLength), padded = Buffer.concat([buf, Buffer.alloc((4 - (buf.length % 4)) % 4)]);
+  views.push({ buffer: 0, byteOffset: offset, byteLength: buf.length, target, ...(extra.stride && { byteStride: extra.stride }) });
+  delete extra.stride;
+  accessors.push({ bufferView: views.length - 1, ...extra });
+  chunks.push(padded);
+  offset += padded.length;
+  return accessors.length - 1;
+};
+for (const [name, m] of Object.entries(parts)) {
+  const count = m.pos.length / 3;
+  if (count > 65535) throw new Error(`${name} is too dense`);
+  // Quantise: 16-bit positions, 8-bit normals and occlusion (KHR_mesh_quantization).
+  const reach = max(...m.pos.map(abs)) * 1.0001;
+  const p = new Int16Array(count * 4), nn = new Int8Array(count * 4), c = new Uint8Array(count * 4);
+  for (let i = 0; i < count; i++) {
+    for (let d = 0; d < 3; d++) { p[i * 4 + d] = Math.round((m.pos[i * 3 + d] / reach) * 32767); nn[i * 4 + d] = Math.round(m.nor[i * 3 + d] * 127); c[i * 4 + d] = Math.round(m.ao[i] * 255); }
+    c[i * 4 + 3] = 255;
+  }
+  const bound = (fn) => [0, 1, 2].map((d) => { let b = p[d]; for (let i = 0; i < count; i++) b = fn(b, p[i * 4 + d]); return b; });
+  meshes.push({ name, primitives: [{
+    attributes: {
+      POSITION: add(p, 34962, { componentType: 5122, normalized: true, count, type: "VEC3", min: bound(min), max: bound(max), stride: 8 }),
+      NORMAL: add(nn, 34962, { componentType: 5120, normalized: true, count, type: "VEC3", stride: 4 }),
+      COLOR_0: add(c, 34962, { componentType: 5121, normalized: true, count, type: "VEC4", stride: 4 }),
+    },
+    indices: add(Uint16Array.from(m.tri), 34963, { componentType: 5123, count: m.tri.length, type: "SCALAR" }),
+  }] });
+  nodes.push({ name, mesh: meshes.length - 1, scale: [reach, reach, reach] });
+  console.log(name.padEnd(8), count, "vertices", m.tri.length / 3, "triangles");
+}
+const json = {
+  asset: { version: "2.0", generator: "scripts/build-character.mjs" }, extensionsUsed: ["KHR_mesh_quantization"], extensionsRequired: ["KHR_mesh_quantization"],
+  scene: 0, scenes: [{ nodes: nodes.map((_, i) => i) }], nodes, meshes, accessors, bufferViews: views, buffers: [{ byteLength: offset }],
+};
+let head = Buffer.from(JSON.stringify(json));
+head = Buffer.concat([head, Buffer.alloc((4 - (head.length % 4)) % 4, 32)]);
+const u32 = (...v) => { const b = Buffer.alloc(v.length * 4); v.forEach((x, i) => b.writeUInt32LE(x, i * 4)); return b; };
+const glb = Buffer.concat([u32(0x46546c67, 2, 28 + head.length + offset, head.length, 0x4e4f534a), head, u32(offset, 0x004e4942), ...chunks]);
+const out = path.resolve(import.meta.dirname, "../public/models/character.glb");
+mkdirSync(path.dirname(out), { recursive: true });
+writeFileSync(out, glb);
+console.log(`public/models/character.glb ${(glb.length / 1024).toFixed(0)} KB`);
