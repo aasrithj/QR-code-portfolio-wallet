@@ -1,8 +1,10 @@
-# Publishes a server-free copy of the site to GitHub Pages. Start it by hand: Actions > GitHub Pages > Run workflow.
+# Publishes a server-free copy of the site to GitHub Pages on every push to main, or by hand from the Actions tab.
 # Wallet passes need a server, so their buttons show "not configured" there. Everything else works.
 name: GitHub Pages
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:

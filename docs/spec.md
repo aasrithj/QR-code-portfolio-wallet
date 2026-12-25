@@ -176,7 +176,7 @@ JWT payload:
 `useIntro.ts` runs one GSAP timeline, with `SplitText` for the name. `data-intro="wait"` on the page hides everything in `globals.css` until then, so nothing flashes; the attribute and all inline styles are removed at the end.
 
 ### GitHub Pages
-`.github/workflows/pages.yml` publishes a static copy when run by hand. `NEXT_PUBLIC_STATIC_SITE=1` switches `next.config.ts` to `output: "export"` and draws the QR codes in the browser; `NEXT_PUBLIC_BASE_PATH` is the subfolder, added by `asset()` in `src/lib/asset.ts`. Every path to a file in `public/` must go through `asset()`. Wallet passes need a server, so they are off there.
+`.github/workflows/pages.yml` publishes a static copy on every push to `main`, or when run by hand. `NEXT_PUBLIC_STATIC_SITE=1` switches `next.config.ts` to `output: "export"` and draws the QR codes in the browser; `NEXT_PUBLIC_BASE_PATH` is the subfolder, added by `asset()` in `src/lib/asset.ts`. Every path to a file in `public/` must go through `asset()`. Wallet passes need a server, so they are off there.
 
 ### Section symbols
 `SectionProps.tsx` holds the compass, trophy, code blocks and message bubble, all built from three.js shapes and small canvas textures, on his right where no panel reaches. Each section has its own shot in `SceneCanvas.tsx` that makes room for them. The medal is `Medal.tsx`, attached to the body; its ribbon is the `ribbon` part of the character model, a thin shell over the sweater. With reduced motion the symbols appear at once and stay still.

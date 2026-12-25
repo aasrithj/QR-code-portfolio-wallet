@@ -67,6 +67,5 @@ The pass images in `public/wallet-assets/` come from `public/logo.png` and the p
 
 A free, server-free copy of the site. Wallet passes need a server, so their buttons show "not configured" there.
 
-1. Push to `main`.
-2. On GitHub, open Settings > Pages and set Source to **GitHub Actions** (once).
-3. Open Actions > GitHub Pages > **Run workflow**. Run it again whenever you want to update the copy.
+1. On GitHub, open Settings > Pages and set Source to **GitHub Actions** (once, before the first push).
+2. Push to `main`. Every push updates the copy after a few minutes; progress is under the Actions tab.
