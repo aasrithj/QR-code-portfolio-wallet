@@ -60,7 +60,7 @@ A phone-first digital business card. A QR code or wallet pass opens a one-screen
 
 ### Requirement 5: Sections and Outbound Routing
 
-1. THE SYSTEM SHALL fit the whole portfolio on one non-scrolling screen, from 375x553 (iPhone SE in Safari) up, with five sections: About (with skills), Journey, Awards, Work and Contact. Each section SHALL open from an HTML link: inline in the top bar from 800px wide, and in a hamburger menu below that. "Save card" SHALL always open the wallet sheet.
+1. THE SYSTEM SHALL fit the whole portfolio on one non-scrolling screen, from 375x553 (iPhone SE in Safari) up, with five sections: About (with skills), Journey, Awards, Work and Contact. Each section SHALL open from an HTML link: inline in the top bar from 800px wide, and in a hamburger menu below that. "Save card" SHALL always open the wallet sheet. About SHALL start with HTML selected every time it is opened.
 2. THE SYSTEM SHALL link to Portfolio, Featured Projects (HealthSync, Space LifeSpan, CalmWeb AI, Real-AI-ze, Left Aboard, NocturneNight), and Connect (both GitHub accounts, LinkedIn, YouTube, Dribbble, Email, Linktree, Coffee Chat).
 3. THE SYSTEM SHALL read every URL from `src/config/links.ts` only.
 4. WHEN a link is opened, THE SYSTEM SHALL validate its scheme and host against an allowlist derived from the registry. IF validation fails, THEN THE SYSTEM SHALL NOT navigate.

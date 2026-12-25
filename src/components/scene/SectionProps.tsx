@@ -3,7 +3,7 @@
 import { RoundedBox } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useMemo, useRef, type ReactNode } from "react";
-import { CanvasTexture, ExtrudeGeometry, LatheGeometry, MathUtils, Shape, SRGBColorSpace, Vector2, type Group } from "three";
+import { CanvasTexture, CatmullRomCurve3, ExtrudeGeometry, LatheGeometry, MathUtils, Shape, SRGBColorSpace, TubeGeometry, Vector2, Vector3, type Group } from "three";
 import type { SectionId } from "@/config/portfolio";
 import type { Insets } from "@/lib/framing";
 import { rimMaterial } from "../avatar/rim";
@@ -135,18 +135,53 @@ function Compass({ still }: PartProps) {
 }
 
 // ---------------------------------------------------------------- Awards
+/** Outside of the cup's wall, bottom to top: [radius, height]. */
+const WALL: [number, number][] = [[0.12, 0.03], [0.18, 0.12], [0.21, 0.24], [0.222, 0.36]];
+
+function wallRadius(y: number) {
+  const i = MathUtils.clamp(WALL.findIndex((p) => p[1] >= y), 1, WALL.length - 1);
+  const [a, b] = [WALL[i - 1]!, WALL[i]!];
+  return MathUtils.mapLinear(y, a[1], b[1], a[0], b[0]);
+}
+
+/** A star wrapped around the cup, so no point sinks into the wall or sticks out from it. */
+function cupStar(height: number) {
+  const g = new ExtrudeGeometry(starShape(0.075, 0.034), { depth: 0.012, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.008, bevelSegments: 3 });
+  const p = g.attributes.position!;
+  const n = g.attributes.normal!;
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i) + height;
+    const wall = wallRadius(y);
+    const angle = p.getX(i) / wall;
+    const r = wall + p.getZ(i);
+    p.setXYZ(i, Math.sin(angle) * r, y, Math.cos(angle) * r);
+    // Turned with the surface rather than recomputed, which would show the triangles in the face.
+    const [nx, nz] = [n.getX(i), n.getZ(i)];
+    n.setX(i, nx * Math.cos(angle) + nz * Math.sin(angle));
+    n.setZ(i, nz * Math.cos(angle) - nx * Math.sin(angle));
+  }
+  return g;
+}
+
+/** The right handle. Both ends stop inside the wall, which is 0.025 thick. */
+function cupHandle() {
+  const path = [[0.202, 0.322], [0.25, 0.328], [0.305, 0.305], [0.325, 0.245], [0.295, 0.18], [0.235, 0.15], [0.173, 0.146]];
+  return new TubeGeometry(new CatmullRomCurve3(path.map(([x, y]) => new Vector3(x, y, 0))), 64, 0.021, 16);
+}
+
 function Trophy({ still }: PartProps) {
   const spin = useRef<Group>(null);
   const parts = useMemo(() => {
     const profile: [number, number][] = [
-      [0, -0.02], [0.05, -0.015], [0.12, 0.03], [0.18, 0.12], [0.21, 0.24], [0.222, 0.36], [0.24, 0.375], [0.24, 0.395], [0.215, 0.4], [0.2, 0.37], [0.185, 0.24], [0.15, 0.12], [0, 0.06],
+      [0, -0.02], [0.05, -0.015], ...WALL, [0.24, 0.375], [0.24, 0.395], [0.215, 0.4], [0.2, 0.37], [0.185, 0.24], [0.15, 0.12], [0, 0.06],
     ];
     const stem: [number, number][] = [[0.125, -0.22], [0.12, -0.195], [0.05, -0.17], [0.03, -0.12], [0.045, -0.085], [0.03, -0.055], [0.05, -0.01]];
     const lathe = (p: [number, number][]) => new LatheGeometry(p.map(([x, y]) => new Vector2(x, y)), 64);
     return {
       cup: lathe(profile),
       stem: lathe(stem),
-      star: new ExtrudeGeometry(starShape(0.075, 0.034), { depth: 0.012, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.008, bevelSegments: 3 }),
+      star: cupStar(0.235),
+      handle: cupHandle(),
       gold: rimMaterial(GOLD, { strength: 0.6 }),
       pale: rimMaterial({ ...GOLD, color: "#fff0b8" }, { strength: 0.3 }),
       base: rimMaterial({ color: "#241a3a", roughness: 0.35, clearcoat: 0.8, vertexColors: false }, { strength: 0.9 }),
@@ -159,12 +194,9 @@ function Trophy({ still }: PartProps) {
     <group ref={spin} rotation={[0.08, 0.25, 0]}>
       <mesh geometry={parts.cup} material={parts.gold} />
       <mesh geometry={parts.stem} material={parts.gold} />
-      {[-1, 1].map((s) => (
-        <mesh key={s} material={parts.gold} position={[s * 0.215, 0.235, 0]} scale={[0.85, 1, 1]} rotation={[0, 0, s > 0 ? -Math.PI / 2 - 0.15 : Math.PI / 2 + 0.15]}>
-          <torusGeometry args={[0.105, 0.021, 16, 40, Math.PI]} />
-        </mesh>
-      ))}
-      <mesh geometry={parts.star} material={parts.pale} position={[0, 0.235, 0.2]} rotation={[-0.12, 0, 0]} />
+      <mesh geometry={parts.handle} material={parts.gold} />
+      <mesh geometry={parts.handle} material={parts.gold} rotation={[0, Math.PI, 0]} />
+      <mesh geometry={parts.star} material={parts.pale} />
       <mesh material={parts.base} position={[0, -0.28, 0]}>
         <cylinderGeometry args={[0.15, 0.17, 0.12, 48]} />
       </mesh>

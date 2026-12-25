@@ -59,7 +59,7 @@ export function CardExperience() {
   const [leaving, setLeaving] = useState<SectionId | null>(null); // still sliding out
   const [project, setProject] = useState(PROJECTS.findIndex((p) => p.id === "real-ai-ze")); // the hackathon winner first
   const [stop, setStop] = useState(0);
-  const [skill, setSkill] = useState<Skill>("JavaScript");
+  const [skill, setSkill] = useState<Skill>("HTML");
 
   const onReady = useCallback(() => setStage((s) => (s === "loading" ? "3d" : s)), []);
   const onUnavailable = useCallback(() => setStage("fallback"), []);
@@ -78,6 +78,7 @@ export function CardExperience() {
   const openSection = (s: SectionId) => {
     finishIntro();
     setLeaving(null);
+    if (s === "about") setSkill("HTML"); // About always starts on HTML
     setSection(s);
   };
 

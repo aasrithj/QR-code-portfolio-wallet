@@ -91,7 +91,7 @@ button,
 .panel,
 .menu,
 dialog > div {
-  corner-shape: squircle;
+  corner-shape: superellipse(1.8); /* squircle is 2, but Chrome draws nicks in its edge at 110% and 125% scaling */
 }
 a,
 button {
