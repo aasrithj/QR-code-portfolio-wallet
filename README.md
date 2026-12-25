@@ -62,3 +62,11 @@ The pass images in `public/wallet-assets/` come from `public/logo.png` and the p
 ## Before going live
 - Add the wallet credentials.
 - Check the page on a real iPhone.
+
+## GitHub Pages preview
+
+A free, server-free copy of the site. Wallet passes need a server, so their buttons show "not configured" there.
+
+1. Push to `main`.
+2. On GitHub, open Settings > Pages and set Source to **GitHub Actions** (once).
+3. Open Actions > GitHub Pages > **Run workflow**. Run it again whenever you want to update the copy.

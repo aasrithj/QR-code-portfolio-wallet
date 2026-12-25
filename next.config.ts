@@ -8,7 +8,11 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), accelerometer=(self), gyroscope=(self)" },
 ];
 
-const nextConfig: NextConfig = {
+/** GitHub Pages (.github/workflows/pages.yml): plain files in a subfolder, with no server. */
+const isStatic = process.env.NEXT_PUBLIC_STATIC_SITE === "1";
+const staticConfig: NextConfig = { reactStrictMode: true, output: "export", basePath: process.env.NEXT_PUBLIC_BASE_PATH };
+
+const serverConfig: NextConfig = {
   reactStrictMode: true,
   // passkit-generator uses node-forge and fs; keep it out of the bundler.
   serverExternalPackages: ["passkit-generator"],
@@ -26,4 +30,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default isStatic ? staticConfig : serverConfig;

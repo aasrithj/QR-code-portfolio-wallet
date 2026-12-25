@@ -12,6 +12,7 @@ import { needsMotionPermission, requestMotionPermission } from "@/lib/motion-per
 import { springTo } from "@/lib/spring";
 import { Character } from "../avatar/Character";
 import { useLookTarget, type LookTarget } from "../avatar/useLookTarget";
+import { SectionProps } from "./SectionProps";
 import { TechBalls } from "./TechBalls";
 
 // Loaded only when enabled: importing it starts downloading the GLB.
@@ -24,8 +25,22 @@ const GLIDE = 0.42;
 const HOME: Shot = { at: [0, -0.33, 0], w: 1.72, h: 2.66 };
 /** Phones: from his hair to his pin, above the role text. */
 const HOME_TALL: Shot = { at: [0, -0.12, 0], w: 1.72, h: 2.22 };
-const HEAD: Shot = { at: [0, 0.14, 0], w: 1.6, h: 1.72 };
-const ABOUT: Shot = { at: [0, 0.14, 0], w: 2.65, h: 1.72 };
+/** Each section leaves room for what floats around him, or on his right. */
+const SHOTS: Record<SectionId, Shot> = {
+  about: { at: [0, 0.14, 0], w: 2.65, h: 1.72 },
+  journey: { at: [-0.46, 0.14, 0], w: 2.56, h: 1.72 },
+  awards: { at: [-0.36, -0.2, 0], w: 2.36, h: 2.42 }, // down to the medal
+  work: { at: [-0.58, 0.14, 0], w: 2.8, h: 1.72 },
+  contact: { at: [-0.49, 0.14, 0], w: 2.62, h: 1.72 },
+};
+/** Less free height than this (the longest list on the smallest phones) fits his face and nothing else. */
+const TIGHT = 110;
+const FACE: Shot = { at: [0, 0.14, 0], w: 1.6, h: 1.72 };
+/** Towards the code blocks. */
+const AT_CODE: LookTarget = { x: -0.8, y: 0.05 };
+
+/** On load the camera starts this far off (x, y, log distance) and glides in. */
+const ENTER = [0, 0.12, 0.3] as const;
 
 function hasWebGL(): boolean {
   try {
@@ -56,12 +71,12 @@ function Rig({ section, insets, look, reducedMotion, onReady }: RigProps) {
   useFrame((_, rawDt) => {
     const s = state.current;
     const dt = Math.min(rawDt, 0.05);
-    const shot = section === null ? (insets.bottom > 0 ? HOME_TALL : HOME) : section === "about" ? ABOUT : HEAD;
+    const shot = section === null ? (insets.bottom > 0 ? HOME_TALL : HOME) : size.height - insets.top - insets.bottom < TIGHT ? FACE : SHOTS[section];
     const [x, y, z] = frameShot(shot, size.width, size.height, insets, FOV);
     // Distance is eased as a logarithm, so zooming in and out look equally fast.
     const goal = [x, y, Math.log(z)] as const;
     [s.x, s.y, s.zoom].forEach((axis, i) => {
-      if (s.frames === 0 || reducedMotion) Object.assign(axis, { value: goal[i], velocity: 0 });
+      if (s.frames < 2 || reducedMotion) Object.assign(axis, { value: goal[i]! + (reducedMotion ? 0 : ENTER[i]!), velocity: 0 });
       else springTo(axis, goal[i]!, GLIDE, dt);
     });
     const target = reducedMotion ? { x: 0, y: 0 } : look.current;
@@ -77,7 +92,6 @@ function Rig({ section, insets, look, reducedMotion, onReady }: RigProps) {
 
 export interface SceneProps {
   section: SectionId | null;
-  onSection: (s: SectionId) => void;
   skill: Skill;
   onSkill: (s: Skill) => void;
   insets: Insets;
@@ -87,7 +101,7 @@ export interface SceneProps {
 }
 
 /** The 3D stage. Import through next/dynamic with ssr: false. */
-export default function SceneCanvas({ section, onSection, skill, onSkill, insets, onReady, onUnavailable }: SceneProps) {
+export default function SceneCanvas({ section, skill, onSkill, insets, onReady, onUnavailable }: SceneProps) {
   const reducedMotion = useReducedMotion();
   const [webgl] = useState(hasWebGL);
   const [motionAllowed, setMotionAllowed] = useState(() => !needsMotionPermission());
@@ -100,7 +114,6 @@ export default function SceneCanvas({ section, onSection, skill, onSkill, insets
   }, [webgl, onUnavailable]);
 
   const tapCharacter = () => {
-    if (section === null) onSection("about");
     if (reducedMotion) return; // nothing would use motion data, so don't prompt for it
     if (!motionAllowed && !motionAsked.current) {
       motionAsked.current = true;
@@ -149,10 +162,11 @@ export default function SceneCanvas({ section, onSection, skill, onSkill, insets
               <AvatarModel reducedMotion={reducedMotion} look={look} waveCount={greet} />
             </group>
           ) : (
-            <Character reducedMotion={reducedMotion} look={look} greet={greet} />
+            <Character reducedMotion={reducedMotion} look={look} greet={greet} medal={section === "awards"} gaze={section === "work" ? AT_CODE : null} />
           )}
         </group>
         <TechBalls visible={section === "about"} active={skill} onPick={onSkill} reducedMotion={reducedMotion} />
+        <SectionProps section={section} insets={insets} minHeight={TIGHT} reducedMotion={reducedMotion} />
         <Rig {...{ section, insets, look, reducedMotion, onReady }} />
       </Suspense>
     </Canvas>

@@ -37,7 +37,7 @@ export interface Project {
   event: string;
   blurb: string;
   /** 1024x640 screenshot, shown in the Work panel. */
-  image: string;
+  image: `/${string}`;
   stack: readonly string[];
   cta: string;
 }

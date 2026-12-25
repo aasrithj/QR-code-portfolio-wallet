@@ -4,15 +4,16 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { CanvasTexture, MathUtils, SRGBColorSpace, SphereGeometry, type Group } from "three";
 import type { Skill } from "@/config/portfolio";
+import { asset } from "@/lib/asset";
 
 /** Artwork in public/skills; `color` is the disc colour of the same file. */
 const BALLS: { skill: Skill; art: string; color: string }[] = [
-  { skill: "HTML", art: "/skills/html.svg", color: "#f06529" },
-  { skill: "Python", art: "/skills/python.svg", color: "#306998" },
-  { skill: "JavaScript", art: "/skills/javascript.svg", color: "#f0db4f" },
-  { skill: "GSAP", art: "/skills/gsap.svg", color: "#0ae448" },
-  { skill: "CSS", art: "/skills/css.svg", color: "#2965f1" },
-  { skill: "Java", art: "/skills/java.svg", color: "#ed1800" },
+  { skill: "HTML", art: asset("/skills/html.svg"), color: "#f06529" },
+  { skill: "Python", art: asset("/skills/python.svg"), color: "#306998" },
+  { skill: "JavaScript", art: asset("/skills/javascript.svg"), color: "#f0db4f" },
+  { skill: "GSAP", art: asset("/skills/gsap.svg"), color: "#0ae448" },
+  { skill: "CSS", art: asset("/skills/css.svg"), color: "#2965f1" },
+  { skill: "Java", art: asset("/skills/java.svg"), color: "#ed1800" },
 ];
 
 /** A plain ball in the right colour, until the artwork has loaded. */

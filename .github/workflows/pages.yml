@@ -1,0 +1,42 @@
+# Publishes a server-free copy of the site to GitHub Pages. Start it by hand: Actions > GitHub Pages > Run workflow.
+# Wallet passes need a server, so their buttons show "not configured" there. Everything else works.
+name: GitHub Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - id: pages
+        uses: actions/configure-pages@v5
+      - run: npm ci
+      # Static export refuses server routes, and their tests would no longer type-check. This only touches the runner's copy.
+      - run: rm -rf src/app/api tests
+      - run: npx next build
+        env:
+          NEXT_PUBLIC_STATIC_SITE: "1"
+          NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: out
+      - id: deployment
+        uses: actions/deploy-pages@v4

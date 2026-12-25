@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { IS_STATIC } from "@/lib/asset";
 import { walletOrder, type WalletId } from "@/lib/platform";
 import type { Platform } from "@/types/wallet";
 
@@ -12,10 +13,12 @@ function useWalletStatus(): Status {
   const [status, setStatus] = useState<Status>(null);
   useEffect(() => {
     let alive = true;
-    fetch("/api/wallet/status")
-      .then((r) => (r.ok ? r.json() : { google: false, apple: false }))
+    const none = { google: false, apple: false };
+    // GitHub Pages can't sign passes.
+    (IS_STATIC ? Promise.resolve(none) : fetch("/api/wallet/status")
+      .then((r) => (r.ok ? r.json() : none)))
       .then((s: Status) => alive && setStatus(s))
-      .catch(() => alive && setStatus({ google: false, apple: false }));
+      .catch(() => alive && setStatus(none));
     return () => {
       alive = false;
     };

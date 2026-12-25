@@ -3,6 +3,7 @@ import { Archivo, Outfit } from "next/font/google";
 import type { ReactNode } from "react";
 import { CARD } from "@/config/card";
 import { SITE_URL } from "@/config/links";
+import { asset } from "@/lib/asset";
 import "./globals.css";
 
 /** Outfit is the site font. Archivo's expanded width is only for the name and the swapping role. */
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: `${CARD.name} · Digital Card`,
   description: `${CARD.role}. ${CARD.tagline}. Projects, socials and wallet pass.`,
-  icons: { icon: "/logo.png", apple: "/apple-icon.png" },
+  icons: { icon: asset("/logo.png?v=2"), apple: asset("/apple-icon.png") },
   appleWebApp: { capable: true, title: CARD.name, statusBarStyle: "black-translucent" },
   openGraph: {
     title: CARD.name,

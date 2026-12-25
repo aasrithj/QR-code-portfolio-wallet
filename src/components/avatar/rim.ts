@@ -38,3 +38,30 @@ export function rimMaterial(params: MeshPhysicalMaterialParameters, { strength =
   m.customProgramCacheKey = () => "rim";
   return m;
 }
+
+/**
+ * Teeth, with the curved line where the two rows meet drawn per pixel so it stays sharp up close.
+ * The curve must match SMILE in scripts/build-character.mjs. `scale` undoes the model's quantisation.
+ */
+export function teethMaterial(params: MeshPhysicalMaterialParameters, scale: number): MeshPhysicalMaterial {
+  const m = rimMaterial(params, { strength: 0 });
+  const rim = m.onBeforeCompile;
+  m.onBeforeCompile = (shader, renderer) => {
+    rim.call(m, shader, renderer);
+    shader.uniforms.teethScale = { value: scale };
+    shader.vertexShader = shader.vertexShader
+      .replace("void main() {", "uniform float teethScale; varying vec2 vTeeth;\nvoid main() {\nvTeeth = position.xy * teethScale;");
+    shader.fragmentShader = shader.fragmentShader.replace("void main() {", "varying vec2 vTeeth;\nvoid main() {").replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+      float biteU = vTeeth.x - 0.01;
+      float bite = vTeeth.y + 0.283 - 0.95 * biteU * biteU - 0.05 * biteU + 0.076; // above 0: upper row
+      float biteLine = clamp((0.0021 - abs(bite)) / fwidth(bite) + 0.5, 0.0, 1.0);
+      // The upper row sits slightly in front and shades the top of the lower one.
+      diffuseColor.rgb *= 1.0 - 0.3 * step(bite, 0.0) * exp(bite / 0.012);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.05, 0.07), 0.85 * biteLine);`,
+    );
+  };
+  m.customProgramCacheKey = () => "teeth";
+  return m;
+}

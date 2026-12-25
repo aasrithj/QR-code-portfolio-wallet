@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import type { LinkId } from "@/config/links";
 import { ABOUT, ARENAS, JOURNEY, PROJECTS, SKILLS, type SectionId, type Skill } from "@/config/portfolio";
+import { asset } from "@/lib/asset";
 import { Icon, type IconName } from "./Icon";
 import { OutLink } from "./OutLink";
 
@@ -107,7 +108,8 @@ function Awards() {
 
 function Work({ index, onIndex }: { index: number; onIndex: (n: number) => void }) {
   const p = PROJECTS[index]!;
-  const go = (d: number) => onIndex((index + d + PROJECTS.length) % PROJECTS.length);
+  const last = PROJECTS.length - 1;
+  const go = (d: number) => onIndex(Math.min(last, Math.max(0, index + d)));
   const startX = useRef<number | null>(null);
   return (
     <div
@@ -122,7 +124,7 @@ function Work({ index, onIndex }: { index: number; onIndex: (n: number) => void 
     >
       <img
         key={p.id}
-        src={p.image}
+        src={asset(p.image)}
         alt={`Screenshot of ${p.name}`}
         width={1024}
         height={640}
@@ -141,13 +143,13 @@ function Work({ index, onIndex }: { index: number; onIndex: (n: number) => void 
         <p className="mt-1 text-[14px] text-soft">{p.stack.join(", ")}</p>
       </div>
       <div className="mt-2 flex gap-2 sideways:col-span-2">
-        <button type="button" onClick={() => go(-1)} aria-label="Previous project" className={`${ROUND} min-h-[44px] min-w-[44px]`}>
+        <button type="button" onClick={() => go(-1)} disabled={index === 0} aria-label="Previous project" className={`${ROUND} min-h-[44px] min-w-[44px] disabled:opacity-30`}>
           <Icon name="prev" />
         </button>
         <OutLink id={p.id} className={`${PRIMARY} flex-1 py-2.5!`}>
           {p.cta} <Icon name="out" />
         </OutLink>
-        <button type="button" onClick={() => go(1)} aria-label="Next project" className={`${ROUND} min-h-[44px] min-w-[44px]`}>
+        <button type="button" onClick={() => go(1)} disabled={index === last} aria-label="Next project" className={`${ROUND} min-h-[44px] min-w-[44px] disabled:opacity-30`}>
           <Icon name="next" />
         </button>
       </div>
@@ -159,11 +161,10 @@ const CONTACTS: { id: LinkId; label: string; icon: IconName }[] = [
   { id: "email", label: "Email", icon: "mail" },
   { id: "linkedin", label: "LinkedIn", icon: "linkedin" },
   { id: "github", label: "GitHub", icon: "github" },
+  { id: "github-2", label: "Alternate GitHub", icon: "github" },
   { id: "youtube", label: "YouTube", icon: "youtube" },
   { id: "dribbble", label: "Dribbble", icon: "dribbble" },
   { id: "linktree", label: "Linktree", icon: "linktree" },
-  { id: "github-2", label: "Alternate GitHub", icon: "github" },
-  { id: "newsletter", label: "Newsletter", icon: "news" },
   { id: "portfolio", label: "Full site", icon: "out" },
 ];
 
@@ -174,9 +175,9 @@ function Contact() {
       <OutLink id="coffee-chat" className={`${PRIMARY} mt-3`}>
         <Icon name="calendar" /> Schedule a chat
       </OutLink>
-      <div className="mt-2 grid grid-cols-3 gap-2 sideways:grid-cols-5">
+      <div className="mt-2 grid grid-cols-6 gap-2 sideways:grid-cols-4">
         {CONTACTS.map((c) => (
-          <OutLink key={c.id} id={c.id} className="flex flex-col items-center justify-center gap-1 rounded-2xl bg-ink/8 px-1 py-2 text-center text-[14px] leading-tight font-semibold active:bg-ink/20">
+          <OutLink key={c.id} id={c.id} className="col-span-2 nth-[n+7]:col-span-3 sideways:col-span-1! flex flex-col items-center justify-center gap-1 rounded-2xl bg-ink/8 px-1 py-2 text-center text-[14px] leading-tight font-semibold active:bg-ink/20">
             <Icon name={c.icon} /> {c.label}
           </OutLink>
         ))}
@@ -200,7 +201,7 @@ interface SectionPanelProps {
   onSkill: (s: Skill) => void;
 }
 
-const TITLES: Record<SectionId, string> = { about: "About me", journey: "My journey", awards: "Awards", work: "My work", contact: "Say hi" };
+const TITLES: Record<SectionId, string> = { about: "About me", journey: "My journey", awards: "Awards", work: "My work", contact: "Reach out" };
 
 /** The open section. Sized to its content, so nothing here scrolls on a phone. */
 export function SectionPanel({ ref, section, leaving, onLeft, onClose, project, onProject, stop, onStop, skill, onSkill }: SectionPanelProps) {
@@ -245,4 +246,3 @@ export function SectionPanel({ ref, section, leaving, onLeft, onClose, project, 
     </section>
   );
 }
-

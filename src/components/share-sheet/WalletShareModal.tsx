@@ -4,8 +4,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CARD } from "@/config/card";
 import { SITE_URL } from "@/config/links";
+import { IS_STATIC } from "@/lib/asset";
 import { SHARE_URL } from "@/lib/links";
-import { qrDataUrl } from "@/lib/qr";
+import { qrDataUrl, qrSvg } from "@/lib/qr";
 import { copyText, shareOrCopy } from "@/lib/share";
 import type { Platform } from "@/types/wallet";
 import { WalletButtons } from "./WalletButtons";
@@ -14,6 +15,25 @@ type QrMode = "site" | "pass";
 
 /** QR that opens the wallet-save flow on the scanner's phone. */
 export const PASS_SAVE_URL = `${SITE_URL}/card?save=1`;
+
+const API_QR = { view: "/api/qr?format=svg", png: "/api/qr?format=png&download=1", svg: "/api/qr?format=svg&download=1" };
+
+/** Website QR links. Without a server (GitHub Pages) the codes are drawn in the browser instead. */
+function useSiteQr(open: boolean) {
+  const [local, setLocal] = useState<typeof API_QR | null>(null);
+  useEffect(() => {
+    if (!IS_STATIC || !open) return;
+    let alive = true;
+    void Promise.all([qrDataUrl(SITE_URL, 1024), qrSvg(SITE_URL)]).then(([png, svg]) => {
+      const vector = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+      if (alive) setLocal({ view: vector, png, svg: vector });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [open]);
+  return IS_STATIC ? local : API_QR;
+}
 
 interface WalletShareModalProps {
   open: boolean;
@@ -55,8 +75,9 @@ export function WalletShareModal({ open, onClose, platform, toast, toastNode }: 
     toast((await copyText(SHARE_URL)) ? "Link copied" : "Couldn't copy link");
   };
 
+  const siteQr = useSiteQr(open);
   const tap = "min-h-[44px] min-w-[44px]";
-  const qrSrc = mode === "site" ? "/api/qr?format=svg" : passQr;
+  const qrSrc = mode === "site" ? siteQr?.view : passQr;
 
   return (
     <dialog
@@ -131,14 +152,14 @@ export function WalletShareModal({ open, onClose, platform, toast, toastNode }: 
             Copy link
           </button>
           <a
-            href="/api/qr?format=png&download=1"
+            href={siteQr?.png}
             download="aasrithjangala-qr.png"
             className={`${tap} flex items-center justify-center rounded-xl bg-ink/10 px-4 py-3 text-sm font-medium`}
           >
             Download PNG
           </a>
           <a
-            href="/api/qr?format=svg&download=1"
+            href={siteQr?.svg}
             download="aasrithjangala-qr.svg"
             className={`${tap} flex items-center justify-center rounded-xl bg-ink/10 px-4 py-3 text-sm font-medium`}
           >

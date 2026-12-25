@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { SITE_HOST } from "@/config/links";
 import { PROJECTS, type SectionId, type Skill } from "@/config/portfolio";
+import { useIntro } from "@/hooks/useIntro";
 import { usePlatform } from "@/hooks/usePlatform";
 import type { Insets } from "@/lib/framing";
 import { AvatarErrorBoundary } from "./avatar/AvatarErrorBoundary";
@@ -63,6 +64,8 @@ export function CardExperience() {
   const onReady = useCallback(() => setStage((s) => (s === "loading" ? "3d" : s)), []);
   const onUnavailable = useCallback(() => setStage("fallback"), []);
 
+  const { rootRef: main, sceneRef: scene, finish: finishIntro } = useIntro(stage !== "loading");
+
   const top = useRef<HTMLElement>(null);
   const burger = useRef<HTMLButtonElement>(null);
   const close = useCallback(() => {
@@ -73,12 +76,12 @@ export function CardExperience() {
     setSection(null);
   }, [section]);
   const openSection = (s: SectionId) => {
+    finishIntro();
     setLeaving(null);
     setSection(s);
   };
 
   // Tell the camera which part of the screen is free of UI.
-  const main = useRef<HTMLElement>(null);
   const hello = useRef<HTMLHeadingElement>(null);
   const role = useRef<HTMLParagraphElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -101,19 +104,19 @@ export function CardExperience() {
     const ro = new ResizeObserver(measure);
     for (const el of [main.current, top.current, hello.current, role.current, panel.current]) if (el) ro.observe(el);
     return () => ro.disconnect();
-  }, [section]);
+  }, [main, section]);
 
   return (
-    <main ref={main} onDragStart={(e) => e.preventDefault()} data-stage={stage} data-section={section ?? "home"} className="stage">
+    <main ref={main} onDragStart={(e) => e.preventDefault()} data-intro="wait" data-stage={stage} data-section={section ?? "home"} className="stage">
       <div className="halo" aria-hidden="true" />
       {stage === "fallback" ? (
-        <div className="absolute inset-0">
+        <div ref={scene} className="absolute inset-0">
           <AvatarFallback />
         </div>
       ) : (
-        <div className="absolute inset-0 transition-opacity duration-700 motion-reduce:transition-none" style={{ opacity: stage === "loading" ? 0 : 1 }}>
+        <div ref={scene} className="absolute inset-0" style={{ opacity: stage === "loading" ? 0 : 1 }}>
           <AvatarErrorBoundary onError={onUnavailable}>
-            <SceneCanvas section={section} onSection={openSection} skill={skill} onSkill={setSkill} insets={insets} onReady={onReady} onUnavailable={onUnavailable} />
+            <SceneCanvas section={section} skill={skill} onSkill={setSkill} insets={insets} onReady={onReady} onUnavailable={onUnavailable} />
           </AvatarErrorBoundary>
         </div>
       )}
