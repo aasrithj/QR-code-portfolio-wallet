@@ -19,7 +19,7 @@ export type SectionId = (typeof SECTIONS)[number]["id"];
 export const HERO = {
   before: "I'm a determined 15-year-old web",
   roles: ["Developer", "Designer"],
-  after: "focused on full-stack technologies and creative design.",
+  after: "focused on front-end technologies.",
 } as const;
 
 export const ABOUT = {

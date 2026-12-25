@@ -11,7 +11,7 @@ import type { LookTarget } from "./useLookTarget";
 
 /** Must match EYE in scripts/build-character.mjs. */
 const EYE = { x: 0.205, y: 0.075, z: 0.35, r: 0.158 };
-type Part = "face" | "hair" | "brows" | "teeth" | "neck" | "sweater";
+type Part = "face" | "ears" | "hair" | "brows" | "teeth" | "neck" | "sweater";
 
 /** Slightly lowered is his resting look. More negative is wider open. */
 const LID_REST = -0.42;
@@ -53,6 +53,7 @@ export function Character({ look, reducedMotion, greet }: CharacterProps) {
     const skin = { color: "#b9774f", roughness: 0.55 };
     return {
       face: rimMaterial(skin, { strength: 0.8, power: 3 }),
+      ears: rimMaterial(skin, { strength: 0.8, power: 3 }),
       lid: rimMaterial({ ...skin, vertexColors: false, color: "#a96a45" }, { strength: 0 }),
       neck: rimMaterial(skin, { strength: 0.5 }),
       hair: rimMaterial({ color: "#1a1416", roughness: 0.55, clearcoat: 0.15, clearcoatRoughness: 0.5 }, { strength: 1.2, power: 2.8 }),
@@ -120,6 +121,7 @@ export function Character({ look, reducedMotion, greet }: CharacterProps) {
       <group ref={head} position={[0, -0.55, 0]}>
         <group position={[0, 0.55, 0]}>
           {part("face")}
+          {part("ears")}
           {part("hair")}
           {part("teeth")}
           {part("brows", { ref: brows })}

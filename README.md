@@ -57,7 +57,7 @@ The class and object are embedded in the JWT, so Google creates them when the pa
 
 The older names (`GOOGLE_WALLET_PRIVATE_KEY`, `APPLE_*_BASE64`, `APPLE_SIGNER_KEY_PASSPHRASE`) still work.
 
-The pass images in `public/wallet-assets/` come from the portfolio's logo and portrait. To change them, keep the sizes: icon 29/58/87 px, logo 160×50 / 320×100, thumbnail 90/180 px.
+The pass images in `public/wallet-assets/` come from `public/logo.png` and the portrait. To change them, keep the sizes: icon 29/58/87 px, logo 160×50 / 320×100, thumbnail 90/180 px.
 
 ## Before going live
 - Add the wallet credentials.

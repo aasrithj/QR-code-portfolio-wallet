@@ -71,7 +71,7 @@ const files = [
   ["public/wallet-assets/thumbnail.png", 90, 90, badge],
   ["public/wallet-assets/thumbnail@2x.png", 180, 180, badge],
   ["public/images/aasrith.png", 512, 640, portrait],
-  ["public/icon.png", 512, 512, badge],
+  ["public/logo.png", 512, 512, badge],
   ["public/apple-icon.png", 180, 180, badge],
 ];
 

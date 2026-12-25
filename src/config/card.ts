@@ -3,7 +3,7 @@ import { SITE_HOST, SITE_URL } from "@/config/links";
 /** Content shared by the Google and Apple passes. */
 export const CARD = {
   name: "Aasrith Jangala",
-  role: "Full-Stack Developer",
+  role: "Front-End Developer",
   tagline: "Hackathon builder · MUN · Debate · FBLA · TSA",
   /** QR payload on both passes. Fixed; never taken from user input. */
   barcodeValue: SITE_URL,

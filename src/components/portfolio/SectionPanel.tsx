@@ -46,13 +46,15 @@ function Journey({ stop, onStop }: { stop: number; onStop: (n: number) => void }
           />
         </div>
         {JOURNEY.map((j, n) => (
-          <button key={j.tick} type="button" onClick={() => onStop(n)} aria-current={n === stop ? "step" : undefined} aria-label={`${j.when}: ${j.title}`} className="relative flex min-h-[44px] min-w-[44px] flex-col items-center">
+          <button key={j.tick} type="button" onClick={() => onStop(n)} aria-current={n === stop ? "step" : undefined} aria-label={`${j.when}: ${j.title}`} className="stop relative flex min-h-[44px] min-w-[44px] flex-col items-center">
             <span className="grid h-[44px] place-items-center">
-              <span
-                className={`block rounded-full transition-all duration-300 motion-reduce:transition-none ${
-                  n === stop ? "size-5 bg-[#e6d5ff] shadow-[0_0_0_5px_rgb(159_106_255/0.35),0_0_24px_6px_rgb(159_106_255/0.8)]" : n < stop ? "size-3 bg-accent" : "size-3 bg-[#4a4256]"
-                }`}
-              />
+              <span className="stop-dot grid size-[26px] place-items-center rounded-full">
+                <span
+                  className={`block rounded-full transition-all duration-300 motion-reduce:transition-none ${
+                    n === stop ? "size-5 bg-[#e6d5ff] shadow-[0_0_0_5px_rgb(159_106_255/0.35),0_0_24px_6px_rgb(159_106_255/0.8)]" : n < stop ? "size-3 bg-accent" : "size-3 bg-[#4a4256]"
+                  }`}
+                />
+              </span>
             </span>
             <span className={`-mt-1 text-center text-[13px] leading-none whitespace-nowrap ${n === stop ? "font-bold" : "text-soft"}`}>{j.tick}</span>
           </button>
@@ -186,6 +188,9 @@ function Contact() {
 interface SectionPanelProps {
   ref?: Ref<HTMLElement>;
   section: SectionId;
+  /** Closed, but still sliding out. */
+  leaving: boolean;
+  onLeft: () => void;
   onClose: () => void;
   project: number;
   onProject: (n: number) => void;
@@ -198,16 +203,17 @@ interface SectionPanelProps {
 const TITLES: Record<SectionId, string> = { about: "About me", journey: "My journey", awards: "Awards", work: "My work", contact: "Say hi" };
 
 /** The open section. Sized to its content, so nothing here scrolls on a phone. */
-export function SectionPanel({ ref, section, onClose, project, onProject, stop, onStop, skill, onSkill }: SectionPanelProps) {
+export function SectionPanel({ ref, section, leaving, onLeft, onClose, project, onProject, stop, onStop, skill, onSkill }: SectionPanelProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    heading.current?.focus({ preventScroll: true });
-  }, [section]);
+    if (!leaving) heading.current?.focus({ preventScroll: true });
+  }, [section, leaving]);
   useEffect(() => {
+    if (leaving) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector("dialog[open]") && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, leaving]);
 
   const body: Record<SectionId, ReactNode> = {
     about: <About skill={skill} onSkill={onSkill} />,
@@ -217,7 +223,14 @@ export function SectionPanel({ ref, section, onClose, project, onProject, stop, 
     contact: <Contact />,
   };
   return (
-    <section ref={ref} aria-labelledby="panel-title" className="panel glass motion-safe:animate-[panel-in_380ms_cubic-bezier(0.2,0.9,0.3,1)]">
+    <section
+      ref={ref}
+      aria-labelledby="panel-title"
+      inert={leaving}
+      data-leaving={leaving || undefined}
+      onAnimationEnd={(e) => leaving && e.target === e.currentTarget && onLeft()}
+      className="panel glass motion-safe:animate-[panel-in_700ms_cubic-bezier(0.22,1,0.36,1)]"
+    >
       <div className="mb-2 flex items-center justify-between gap-2">
         <h2 id="panel-title" ref={heading} tabIndex={-1} className="text-[25px] leading-none font-bold outline-none">
           {TITLES[section]}
@@ -226,7 +239,9 @@ export function SectionPanel({ ref, section, onClose, project, onProject, stop, 
           <Icon name="close" />
         </button>
       </div>
-      {body[section]}
+      <div key={section} className="motion-safe:animate-[fade-in_450ms_ease-out]">
+        {body[section]}
+      </div>
     </section>
   );
 }

@@ -60,18 +60,26 @@ const mouth2 = (x, y) => {
   return box2(u, y + 0.325 - u * u * 1.25 - u * 0.12, 0.2, 0.078 + u * 0.06, 0.074);
 };
 
+/** Ear space: u outwards, v up, w towards the viewer; q runs from 0 at the middle to 1 at the outline. */
+const earSpace = (x, y, z) => {
+  const px = abs(x) - 0.6, pz = z + 0.03, c = cos(0.5), n = sin(0.5);
+  const u = px * c + pz * n, v = y, w = -px * n + pz * c;
+  const rx = 0.155 * (1 - 0.24 * step(0.02, -0.19, v)); // narrows to the lobe
+  return { u, v, w, rx, q: hypot(u / rx, v / 0.195) };
+};
 const ear = (x, y, z) => {
-  const s = abs(x), c = cos(0.5), n = sin(0.5);
-  const px = s - 0.6, py = y - 0.0, pz = z + 0.03;
-  const ex = px * c + pz * n, ez = -px * n + pz * c; // turned towards the viewer
-  let d = egg(ex, py, ez, 0.155, 0.19, 0.07);
-  d = cut(d, egg(ex - 0.012, py - 0.012, ez - 0.075, 0.108, 0.138, 0.06), 0.035);
-  const fold = abs(egg(ex + 0.02, py + 0.005, ez - 0.02, 0.07, 0.092, 0.2)) - 0.012;
-  return join(d, max(fold, abs(ez - 0.02) - 0.018), 0.03);
+  const { u, v, w, rx, q } = earSpace(x, y, z);
+  let d = egg(u, v, w, rx, 0.195, 0.062);
+  const front = step(-0.01, 0.02, w), upper = step(-0.17, -0.07, v);
+  d -= 0.02 * bump(q - 0.84, 0.15) * front * upper; // rolled outer rim
+  d -= 0.011 * bump(q - 0.46, 0.13) * front * upper * step(-0.02, 0.04, u); // inner ridge
+  d += 0.05 * Math.exp(-(((u + 0.035) / 0.055) ** 2) - ((v + 0.005) / 0.075) ** 2) * front; // bowl
+  return join(d, egg(u + 0.098, v + 0.012, w - 0.045, 0.026, 0.036, 0.024), 0.035); // flap in front of the bowl
 };
 
-const face = (x, y, z) => {
-  let d = join(skull(x, y, z), ear(x, y, z), 0.05);
+const face = (x, y, z) => join(faceOnly(x, y, z), ear(x, y, z), 0.05);
+const faceOnly = (x, y, z) => {
+  let d = skull(x, y, z);
   d = join(d, egg(x, y + 0.085, z - 0.52, 0.092, 0.082, 0.1), 0.05); // nose
   d = join(d, cone(x, y, z, [0, 0.18, 0.42], [0, 0, 0.485], 0.045, 0.05), 0.08); // bridge
   const ex = abs(x) - EYE.x;
@@ -159,7 +167,7 @@ const headParts = (x, y, z) => min(face(x, y, z), hair(x, y, z), brows(x, y, z),
 const nothing = () => 1;
 
 // ---------------------------------------------------------------- meshing (surface nets)
-function mesh(sdf, lo, hi, cell, shadedBy = headParts, retouch = (ao) => ao) {
+function mesh(sdf, lo, hi, cell, shadedBy = headParts, retouch = (ao) => ao, rimless = () => 0) {
   const n = lo.map((v, i) => Math.ceil((hi[i] - v) / cell) + 1);
   const at = (i, j, k) => i + n[0] * (j + n[1] * k);
   const f = new Float32Array(n[0] * n[1] * n[2]);
@@ -202,16 +210,21 @@ function mesh(sdf, lo, hi, cell, shadedBy = headParts, retouch = (ao) => ao) {
       if (a) tri.push(q[0], q[1], q[2], q[0], q[2], q[3]); else tri.push(q[0], q[2], q[1], q[0], q[3], q[2]);
     }
   }
-  const nor = [], ao = [];
+  const nor = [], ao = [], rim = [];
   for (let i = 0; i < pos.length; i += 3) {
     const [x, y, z] = pos.slice(i, i + 3), g = grad(x, y, z, 0.004);
     nor.push(g[0], g[1], g[2]);
     let occ = 0, w = 1;
     for (const h of [0.02, 0.05, 0.1, 0.18, 0.3]) { occ += w * max(0, h - shadedBy(x + g[0] * h, y + g[1] * h, z + g[2] * h)) / h; w *= 0.8; }
+    rim.push(1 - rimless(x, y, z));
     ao.push(retouch(clamp(1 - occ * 0.33, 0.14, 1), x, y, z));
   }
-  return { pos, nor, ao, tri };
+  return { pos, nor, ao, rim, tri };
 }
+const merge = (a, b) => ({
+  pos: [...a.pos, ...b.pos], nor: [...a.nor, ...b.nor], ao: [...a.ao, ...b.ao], rim: [...a.rim, ...b.rim],
+  tri: [...a.tri, ...b.tri.map((i) => i + a.pos.length / 3)],
+});
 
 /** Lifts the baked shadow off the skin around the nose and mouth. The inside of the mouth stays dark. */
 const clearMouth = (ao, x, y, z) => {
@@ -219,9 +232,22 @@ const clearMouth = (ao, x, y, z) => {
   return mix(ao, 1, near);
 };
 
+/** Inside of the ear: only a hint of shadow, and no coloured edge light, which looked like blood in the folds. */
+const inEar = (x, y, z) => { const e = earSpace(x, y, z); return step(1, 0.82, e.q) * step(-0.02, 0.01, e.w); };
+/** Drops triangles that only repeat the side of the head; two surfaces in one place flicker. */
+const trimHead = (m) => {
+  const keep = (i) => ear(...m.pos.slice(i * 3, i * 3 + 3)) < 0.05;
+  const tri = [];
+  for (let i = 0; i < m.tri.length; i += 3) { const t = m.tri.slice(i, i + 3); if (t.some(keep)) tri.push(...t); }
+  const used = [...new Set(tri)], at = new Map(used.map((v, i) => [v, i]));
+  return { pos: used.flatMap((v) => m.pos.slice(v * 3, v * 3 + 3)), nor: used.flatMap((v) => m.nor.slice(v * 3, v * 3 + 3)), ao: used.map((v) => m.ao[v]), rim: used.map((v) => m.rim[v]), tri: tri.map((v) => at.get(v)) };
+};
+const earBox = (side) => mesh(face, side > 0 ? [0.44, -0.27, -0.26] : [-0.84, -0.27, -0.26], side > 0 ? [0.84, 0.27, 0.24] : [-0.44, 0.27, 0.24], 0.0105, headParts, (ao, x, y, z) => mix(ao, 1, 0.6 * inEar(x, y, z)), inEar);
+
 // ---------------------------------------------------------------- GLB
 const parts = {
-  face: mesh(face, [-0.85, -0.75, -0.6], [0.85, 0.75, 0.75], 0.017, headParts, clearMouth),
+  face: mesh(faceOnly, [-0.85, -0.75, -0.6], [0.85, 0.75, 0.75], 0.017, headParts, clearMouth),
+  ears: merge(trimHead(earBox(-1)), trimHead(earBox(1))),
   hair: mesh(hair, [-0.95, -0.5, -0.8], [0.9, 1.15, 0.9], 0.025),
   brows: mesh(brows, [-0.5, 0.1, 0.2], [0.5, 0.5, 0.65], 0.012),
   teeth: mesh(teeth, [-0.35, -0.5, 0.2], [0.35, -0.12, 0.62], 0.007, headParts, (ao, x, y) => ao * (1 - 0.6 * bump(bite(x, y), 0.007))),
@@ -248,7 +274,7 @@ for (const [name, m] of Object.entries(parts)) {
   const p = new Int16Array(count * 4), nn = new Int8Array(count * 4), c = new Uint8Array(count * 4);
   for (let i = 0; i < count; i++) {
     for (let d = 0; d < 3; d++) { p[i * 4 + d] = Math.round((m.pos[i * 3 + d] / reach) * 32767); nn[i * 4 + d] = Math.round(m.nor[i * 3 + d] * 127); c[i * 4 + d] = Math.round(m.ao[i] * 255); }
-    c[i * 4 + 3] = 255;
+    c[i * 4 + 3] = Math.round(m.rim[i] * 255); // alpha is how much edge light this spot takes (rim.ts)
   }
   const bound = (fn) => [0, 1, 2].map((d) => { let b = p[d]; for (let i = 0; i < count; i++) b = fn(b, p[i * 4 + d]); return b; });
   meshes.push({ name, primitives: [{

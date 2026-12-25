@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { CONTACT_EMAIL, SITE_HOST } from "@/config/links";
+import { SITE_HOST } from "@/config/links";
 import { PROJECTS, type SectionId, type Skill } from "@/config/portfolio";
 import { usePlatform } from "@/hooks/usePlatform";
 import type { Insets } from "@/lib/framing";
@@ -55,6 +55,7 @@ export function CardExperience() {
 
   const [stage, setStage] = useState<Stage>("loading");
   const [section, setSection] = useState<SectionId | null>(null);
+  const [leaving, setLeaving] = useState<SectionId | null>(null); // still sliding out
   const [project, setProject] = useState(PROJECTS.findIndex((p) => p.id === "real-ai-ze")); // the hackathon winner first
   const [stop, setStop] = useState(0);
   const [skill, setSkill] = useState<Skill>("JavaScript");
@@ -68,8 +69,13 @@ export function CardExperience() {
     // The section's link, or the hamburger when the link is folded away.
     const link = top.current?.querySelector<HTMLElement>("[data-tab][aria-expanded=true]");
     (burger.current?.offsetParent ? burger.current : link)?.focus({ preventScroll: true });
+    setLeaving(section);
     setSection(null);
-  }, []);
+  }, [section]);
+  const openSection = (s: SectionId) => {
+    setLeaving(null);
+    setSection(s);
+  };
 
   // Tell the camera which part of the screen is free of UI.
   const main = useRef<HTMLElement>(null);
@@ -83,7 +89,7 @@ export function CardExperience() {
       const wide = box.width >= 600 && box.width >= box.height;
       const bar = top.current!.offsetHeight;
       const next: Insets = { top: wide ? bar + box.height * 0.035 : hello.current!.offsetTop + hello.current!.offsetHeight + 6, right: 0, bottom: 0, left: 0 };
-      if (panel.current) {
+      if (section && panel.current) {
         // offset* ignores the slide-in transform, so the camera heads straight for the final position.
         next.top = bar * 0.8;
         if (wide) Object.assign(next, { right: box.width - panel.current.offsetLeft, bottom: box.height * 0.12 });
@@ -98,7 +104,7 @@ export function CardExperience() {
   }, [section]);
 
   return (
-    <main ref={main} data-stage={stage} data-section={section ?? "home"} className="stage">
+    <main ref={main} onDragStart={(e) => e.preventDefault()} data-stage={stage} data-section={section ?? "home"} className="stage">
       <div className="halo" aria-hidden="true" />
       {stage === "fallback" ? (
         <div className="absolute inset-0">
@@ -107,20 +113,17 @@ export function CardExperience() {
       ) : (
         <div className="absolute inset-0 transition-opacity duration-700 motion-reduce:transition-none" style={{ opacity: stage === "loading" ? 0 : 1 }}>
           <AvatarErrorBoundary onError={onUnavailable}>
-            <SceneCanvas section={section} onSection={setSection} skill={skill} onSkill={setSkill} insets={insets} onReady={onReady} onUnavailable={onUnavailable} />
+            <SceneCanvas section={section} onSection={openSection} skill={skill} onSkill={setSkill} insets={insets} onReady={onReady} onUnavailable={onUnavailable} />
           </AvatarErrorBoundary>
         </div>
       )}
 
       <header ref={top} className="topbar pt-safe">
         <span className="host">{SITE_HOST}</span>
-        <OutLink id="email" className="email items-center px-3 text-[16px] font-medium">
-          {CONTACT_EMAIL}
-        </OutLink>
         <button type="button" onClick={() => setShareOpen(true)} className="save flex shrink-0 min-h-[44px] min-w-[44px] items-center gap-2 rounded-full bg-accent px-[clamp(10px,4vw,16px)] whitespace-nowrap text-[15px] font-bold text-black active:opacity-80">
           <Icon name="card" /> Save card
         </button>
-        <SiteNav section={section} onSection={(s) => (s ? setSection(s) : close())} toggleRef={burger} />
+        <SiteNav section={section} onSection={(s) => (s ? openSection(s) : close())} toggleRef={burger} />
       </header>
 
       <h1 ref={hello} className="hello">
@@ -136,12 +139,12 @@ export function CardExperience() {
         ))}
       </div>
 
-      {section && (
-        <SectionPanel ref={panel} section={section} onClose={close} project={project} onProject={setProject} stop={stop} onStop={setStop} skill={skill} onSkill={setSkill} />
+      {(section ?? leaving) && (
+        <SectionPanel ref={panel} section={(section ?? leaving)!} leaving={section === null} onLeft={() => setLeaving(null)} onClose={close} project={project} onProject={setProject} stop={stop} onStop={setStop} skill={skill} onSkill={setSkill} />
       )}
 
-      <CursorGlow />
       <WalletShareModal open={shareOpen} onClose={() => setShareOpen(false)} platform={platform} toast={toast.show} toastNode={toast.node} />
+      <CursorGlow raise={shareOpen} />
     </main>
   );
 }

@@ -15,7 +15,18 @@ export function rimMaterial(params: MeshPhysicalMaterialParameters, { strength =
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { rimL: { value: LEFT }, rimR: { value: RIGHT }, rimS: { value: strength }, rimP: { value: power } });
     shader.fragmentShader = shader.fragmentShader
-      .replace("void main() {", "#if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)\n#define RIM_AO vColor.r\n#else\n#define RIM_AO 1.0\n#endif\nuniform vec3 rimL; uniform vec3 rimR; uniform float rimS; uniform float rimP;\nvoid main() {")
+      .replace("void main() {", "#if defined(USE_COLOR_ALPHA)\n#define RIM_AO (vColor.r * vColor.a)\n#elif defined(USE_COLOR)\n#define RIM_AO vColor.r\n#else\n#define RIM_AO 1.0\n#endif\nuniform vec3 rimL; uniform vec3 rimR; uniform float rimS; uniform float rimP;\nvoid main() {")
+      .replace(
+        "#include <lights_fragment_end>",
+        `#include <lights_fragment_end>
+        #ifdef USE_COLOR_ALPHA
+          // Where the edge light is masked (inside the ears), side lights keep their brightness but not their colour.
+          vec3 rimW = vec3(0.3, 0.6, 0.1);
+          vec3 rimPlain = diffuseColor.rgb * dot(reflectedLight.directDiffuse, rimW) / max(dot(diffuseColor.rgb, rimW), 0.001);
+          reflectedLight.directDiffuse = mix(rimPlain, reflectedLight.directDiffuse, vColor.a);
+          reflectedLight.directSpecular *= mix(0.35, 1.0, vColor.a);
+        #endif`,
+      )
       .replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>

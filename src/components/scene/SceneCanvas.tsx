@@ -3,12 +3,13 @@
 import { Environment, Lightformer } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Suspense, lazy, useEffect, useRef, useState, type RefObject } from "react";
-import { MathUtils, Vector3 } from "three";
+import { MathUtils } from "three";
 import { USE_GLB_AVATAR } from "@/config/avatar";
 import type { SectionId, Skill } from "@/config/portfolio";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { frameShot, type Insets, type Shot } from "@/lib/framing";
 import { needsMotionPermission, requestMotionPermission } from "@/lib/motion-permission";
+import { springTo } from "@/lib/spring";
 import { Character } from "../avatar/Character";
 import { useLookTarget, type LookTarget } from "../avatar/useLookTarget";
 import { TechBalls } from "./TechBalls";
@@ -17,13 +18,14 @@ import { TechBalls } from "./TechBalls";
 const AvatarModel = lazy(() => import("../avatar/AvatarModel").then((m) => ({ default: m.AvatarModel })));
 
 const FOV = 24;
+const GLIDE = 0.42;
 
 /** The bust runs off the bottom of the screen at home; sections frame just the head. */
 const HOME: Shot = { at: [0, -0.33, 0], w: 1.72, h: 2.66 };
 /** Phones: from his hair to his pin, above the role text. */
 const HOME_TALL: Shot = { at: [0, -0.12, 0], w: 1.72, h: 2.22 };
 const HEAD: Shot = { at: [0, 0.14, 0], w: 1.6, h: 1.72 };
-const ABOUT: Shot = { at: [0, 0.14, 0], w: 2.4, h: 1.72 };
+const ABOUT: Shot = { at: [0, 0.14, 0], w: 2.65, h: 1.72 };
 
 function hasWebGL(): boolean {
   try {
@@ -47,7 +49,7 @@ interface RigProps {
 /** Glides the camera so he always fills the part of the screen the UI leaves free. */
 function Rig({ section, insets, look, reducedMotion, onReady }: RigProps) {
   const { camera, size, invalidate } = useThree();
-  const state = useRef({ base: new Vector3(), px: 0, py: 0, frames: 0 });
+  const state = useRef({ x: { value: 0, velocity: 0 }, y: { value: 0, velocity: 0 }, zoom: { value: 0, velocity: 0 }, px: 0, py: 0, frames: 0 });
 
   useEffect(() => invalidate(), [section, insets, size, reducedMotion, invalidate]);
 
@@ -56,12 +58,16 @@ function Rig({ section, insets, look, reducedMotion, onReady }: RigProps) {
     const dt = Math.min(rawDt, 0.05);
     const shot = section === null ? (insets.bottom > 0 ? HOME_TALL : HOME) : section === "about" ? ABOUT : HEAD;
     const [x, y, z] = frameShot(shot, size.width, size.height, insets, FOV);
-    if (s.frames === 0 || reducedMotion) s.base.set(x, y, z);
-    else s.base.set(MathUtils.damp(s.base.x, x, 5, dt), MathUtils.damp(s.base.y, y, 5, dt), MathUtils.damp(s.base.z, z, 5, dt));
+    // Distance is eased as a logarithm, so zooming in and out look equally fast.
+    const goal = [x, y, Math.log(z)] as const;
+    [s.x, s.y, s.zoom].forEach((axis, i) => {
+      if (s.frames === 0 || reducedMotion) Object.assign(axis, { value: goal[i], velocity: 0 });
+      else springTo(axis, goal[i]!, GLIDE, dt);
+    });
     const target = reducedMotion ? { x: 0, y: 0 } : look.current;
     s.px = MathUtils.damp(s.px, target.x * 0.06, 3, dt);
     s.py = MathUtils.damp(s.py, target.y * 0.03, 3, dt);
-    camera.position.set(s.base.x + s.px, s.base.y + s.py, s.base.z);
+    camera.position.set(s.x.value + s.px, s.y.value + s.py, Math.exp(s.zoom.value));
     camera.rotation.set(0, 0, 0); // R3F aims new cameras at the origin
     if (++s.frames === 2) onReady();
     else if (s.frames < 2) invalidate();
@@ -100,7 +106,7 @@ export default function SceneCanvas({ section, onSection, skill, onSkill, insets
       motionAsked.current = true;
       void requestMotionPermission().then(setMotionAllowed);
     }
-    setGreet((n) => n + 1);
+    if (section === null) setGreet((n) => n + 1);
   };
 
   if (!webgl) return null;

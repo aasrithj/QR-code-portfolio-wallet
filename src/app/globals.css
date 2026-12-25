@@ -18,6 +18,7 @@
   --ink: #f0eaf6;
   --soft: #b3a9c2;
   --accent: #b996ff;
+  --glide: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Small iPhones, or Safari with its toolbars showing. */
@@ -54,6 +55,23 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* The copy-link fallback in share.ts has to select its textarea. */
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+a,
+img {
+  -webkit-user-drag: none;
+}
+img {
+  -webkit-touch-callout: none;
 }
 
 :focus-visible {
@@ -107,6 +125,18 @@ button:not(:disabled) {
     radial-gradient(16vmin 34vmin at 100% 46%, rgb(130 60 220 / 0.6), transparent), var(--stage);
 }
 
+.stop {
+  --hover: transparent;
+}
+.stop-dot {
+  transition: background-color 0.3s ease;
+}
+@media (hover: hover) {
+  .stop-dot:hover {
+    background-color: rgb(185 150 255 / 0.24);
+  }
+}
+
 /* Glow behind his shoulders. */
 .halo {
   position: absolute;
@@ -116,7 +146,7 @@ button:not(:disabled) {
   height: 68%;
   translate: -50% 0;
   background: radial-gradient(50% 50% at 50% 50%, rgb(125 60 255 / 0.62), rgb(110 45 220 / 0.25) 48%, transparent 72%);
-  transition: opacity 0.5s;
+  transition: opacity 0.8s var(--glide);
 }
 
 .topbar {
@@ -132,9 +162,6 @@ button:not(:disabled) {
     flex: 1;
     font-size: clamp(14px, 4.5vw, 19px);
     font-weight: 600;
-  }
-  .email {
-    display: none;
   }
 }
 
@@ -236,8 +263,7 @@ button:not(:disabled) {
 .burger {
   display: grid;
   align-content: center;
-  justify-items: end;
-  gap: 5px;
+  gap: 6px; /* bars repeat every 8px, so they land on pixels alike at 125% and 150% scaling */
   width: 46px;
   height: 46px;
   padding: 0 12px;
@@ -249,24 +275,17 @@ button:not(:disabled) {
     background: currentColor;
     transition: all 0.3s ease;
   }
-  span:nth-child(2) {
-    width: 68%;
-  }
-  &:hover span:nth-child(2) {
-    width: 100%;
-  }
   &[aria-expanded="true"] {
     background-color: rgb(185 150 255 / 0.18);
 
     span:first-child {
-      transform: translateY(7px) rotate(45deg);
+      transform: translateY(8px) rotate(45deg);
     }
     span:nth-child(2) {
-      width: 0;
       opacity: 0;
     }
     span:last-child {
-      transform: translateY(-7px) rotate(-45deg);
+      transform: translateY(-8px) rotate(-45deg);
     }
   }
 }
@@ -281,7 +300,7 @@ button:not(:disabled) {
   top: calc(max(0.6rem, env(safe-area-inset-top)) + 52px);
   left: 20px;
   pointer-events: none;
-  transition: opacity 0.25s, transform 0.4s;
+  transition: opacity 0.6s var(--glide), transform 0.8s var(--glide);
 
   .lead {
     display: block;
@@ -301,11 +320,11 @@ button:not(:disabled) {
 .role {
   position: absolute;
   right: 20px;
-  bottom: calc(var(--edge) + 26px);
+  bottom: calc(var(--edge) + 12px);
   width: min-content; /* the sentence wraps to the width of the big word */
   pointer-events: none;
   text-shadow: 0 2px 18px rgb(0 0 0 / 0.7);
-  transition: opacity 0.25s, transform 0.4s;
+  transition: opacity 0.6s var(--glide), transform 0.8s var(--glide);
 
   .lead {
     display: block;
@@ -364,7 +383,7 @@ button:not(:disabled) {
   bottom: var(--edge);
   display: flex;
   flex-direction: column;
-  transition: opacity 0.25s, transform 0.4s;
+  transition: opacity 0.6s var(--glide), transform 0.8s var(--glide);
 
   a {
     filter: drop-shadow(0 1px 8px rgb(0 0 0 / 0.8));
@@ -386,6 +405,10 @@ button:not(:disabled) {
   box-shadow: 0 18px 60px rgb(0 0 0 / 0.6);
 }
 
+.panel[data-leaving] {
+  animation: panel-out 0.45s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
 .stage:not([data-section="home"]) {
   .hello,
   .role,
@@ -402,16 +425,29 @@ button:not(:disabled) {
   }
 }
 
-/* Follows the mouse on desktop. */
+/* Replaces the mouse pointer on desktop. A popover, so it can sit above the open dialog. */
+.dot-cursor,
+.dot-cursor * {
+  cursor: none !important;
+}
 .cursor {
   position: fixed;
   z-index: 40;
-  top: -14px;
-  left: -14px;
+  inset: -14px auto auto -14px;
   width: 28px;
   height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: none;
   pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
 
+  &[data-shown="true"] {
+    opacity: 1;
+  }
   &::before {
     content: "";
     position: absolute;
@@ -471,7 +507,7 @@ button:not(:disabled) {
     }
   }
   .role {
-    top: 40%;
+    top: 44%;
     left: calc(50% + min(33vh, 26vw));
     right: auto;
     .lead {
@@ -496,6 +532,7 @@ button:not(:disabled) {
     padding: 16px 20px 20px;
   }
 }
+
 /* Phones held sideways. */
 @media (min-width: 600px) and (min-aspect-ratio: 1/1) and (max-height: 480px) {
   .panel {
@@ -546,12 +583,7 @@ button:not(:disabled) {
     }
   }
 }
-@media (min-width: 1100px) {
-  .topbar .email {
-    display: flex;
-    margin-right: 2vw;
-  }
-}
+
 
 @keyframes item-in {
   from {
@@ -566,6 +598,12 @@ button:not(:disabled) {
 }
 @keyframes panel-in {
   from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+@keyframes panel-out {
+  to {
     opacity: 0;
     transform: translateY(40px);
   }
