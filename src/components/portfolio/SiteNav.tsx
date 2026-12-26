@@ -8,6 +8,8 @@ interface SiteNavProps {
   section: SectionId | null;
   /** Called with the tapped section, or null when the open one is tapped again. */
   onSection: (s: SectionId | null) => void;
+  /** "Save card", which moves into the menu on screens too narrow for it in the top bar. */
+  onSave: () => void;
   /** Focus returns here when a panel closes and its link is hidden inside the menu. */
   toggleRef: Ref<HTMLButtonElement>;
 }
@@ -16,9 +18,11 @@ interface SiteNavProps {
  * Section links. Inline in the top bar on wide screens; a hamburger menu on small ones, where they drop
  * down one after another. The motion is CSS (.menu in globals.css) and is off with prefers-reduced-motion.
  */
-export function SiteNav({ section, onSection, toggleRef }: SiteNavProps) {
+export function SiteNav({ section, onSection, onSave, toggleRef }: SiteNavProps) {
   const [open, setOpen] = useState(false);
   const nav = useRef<HTMLElement>(null);
+
+  const focusToggle = () => nav.current?.parentElement?.querySelector<HTMLElement>(".burger")?.focus();
 
   // Capture phase, so Escape closes the menu before it reaches an open panel.
   useEffect(() => {
@@ -27,7 +31,7 @@ export function SiteNav({ section, onSection, toggleRef }: SiteNavProps) {
       if (e.key !== "Escape") return;
       e.stopPropagation();
       setOpen(false);
-      nav.current?.parentElement?.querySelector<HTMLElement>(".burger")?.focus();
+      focusToggle();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -69,6 +73,17 @@ export function SiteNav({ section, onSection, toggleRef }: SiteNavProps) {
             <Icon name="next" className="go size-5" />
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false);
+            focusToggle(); // closing the sheet returns focus here, and this button is hidden by then
+            onSave();
+          }}
+          className="menu-save min-h-[44px] min-w-[44px] bg-accent text-black"
+        >
+          <Icon name="card" /> Save card
+        </button>
       </nav>
       <button
         ref={toggleRef}

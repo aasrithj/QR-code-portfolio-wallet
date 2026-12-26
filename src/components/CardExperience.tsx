@@ -2,11 +2,11 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { SITE_HOST } from "@/config/links";
 import { PROJECTS, type SectionId, type Skill } from "@/config/portfolio";
 import { useIntro } from "@/hooks/useIntro";
 import { usePlatform } from "@/hooks/usePlatform";
-import type { Insets } from "@/lib/framing";
+import { asset } from "@/lib/asset";
+import { isWide, type Insets } from "@/lib/framing";
 import { AvatarErrorBoundary } from "./avatar/AvatarErrorBoundary";
 import { AvatarFallback } from "./avatar/AvatarFallback";
 import { CursorGlow } from "./portfolio/CursorGlow";
@@ -84,26 +84,25 @@ export function CardExperience() {
 
   // Tell the camera which part of the screen is free of UI.
   const hello = useRef<HTMLHeadingElement>(null);
-  const role = useRef<HTMLParagraphElement>(null);
   const panel = useRef<HTMLElement>(null);
   const [insets, setInsets] = useState<Insets>({ top: 170, right: 0, bottom: 0, left: 0 });
   useEffect(() => {
     const measure = () => {
       const box = main.current!.getBoundingClientRect();
-      const wide = box.width >= 600 && box.width >= box.height;
+      const wide = isWide(box.width, box.height);
       const bar = top.current!.offsetHeight;
-      const next: Insets = { top: wide ? bar + box.height * 0.035 : hello.current!.offsetTop + hello.current!.offsetHeight + 6, right: 0, bottom: 0, left: 0 };
+      const next: Insets = { top: wide ? bar + box.height * 0.035 : hello.current!.offsetTop + hello.current!.offsetHeight + 10, right: 0, bottom: 0, left: 0 };
       if (section && panel.current) {
         // offset* ignores the slide-in transform, so the camera heads straight for the final position.
         next.top = bar * 0.8;
         if (wide) Object.assign(next, { right: box.width - panel.current.offsetLeft, bottom: box.height * 0.12 });
         else next.bottom = box.height - panel.current.offsetTop + 4;
-      } else if (!wide) next.bottom = box.height - role.current!.offsetTop; // keeps his pin clear of the text
+      }
       setInsets((p) => ((Object.keys(p) as (keyof Insets)[]).every((k) => p[k] === next[k]) ? p : next));
     };
     measure();
     const ro = new ResizeObserver(measure);
-    for (const el of [main.current, top.current, hello.current, role.current, panel.current]) if (el) ro.observe(el);
+    for (const el of [main.current, top.current, hello.current, panel.current]) if (el) ro.observe(el);
     return () => ro.disconnect();
   }, [main, section]);
 
@@ -122,18 +121,23 @@ export function CardExperience() {
         </div>
       )}
 
+      <div className="shade" style={{ height: insets.bottom + 40 }} aria-hidden="true" />
+
       <header ref={top} className="topbar pt-safe">
-        <span className="host">{SITE_HOST}</span>
+        <button type="button" onClick={() => window.location.reload()} aria-label="Aasrith Jangala, reload the page" className="logo min-h-[44px] min-w-[44px]">
+          {/* eslint-disable-next-line @next/next/no-img-element -- a small fixed-size PNG */}
+          <img src={asset("/logo.png?v=4")} alt="" width={36} height={36} />
+        </button>
+        <SiteNav section={section} onSection={(s) => (s ? openSection(s) : close())} onSave={() => setShareOpen(true)} toggleRef={burger} />
         <button type="button" onClick={() => setShareOpen(true)} className="save flex shrink-0 min-h-[44px] min-w-[44px] items-center gap-2 rounded-full bg-accent px-[clamp(10px,4vw,16px)] whitespace-nowrap text-[15px] font-bold text-black active:opacity-80">
           <Icon name="card" /> Save card
         </button>
-        <SiteNav section={section} onSection={(s) => (s ? openSection(s) : close())} toggleRef={burger} />
       </header>
 
       <h1 ref={hello} className="hello">
         <span className="lead">Hello! I&apos;m</span> <span className="name">Aasrith</span> <span className="name">Jangala</span>
       </h1>
-      <RoleSwap ref={role} />
+      <RoleSwap />
 
       <div className="rail" inert={section !== null}>
         {SOCIALS.map((l) => (

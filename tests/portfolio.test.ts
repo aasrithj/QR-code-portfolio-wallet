@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { LINKS } from "@/config/links";
 import { ARENAS, JOURNEY, PROJECTS, SKILLS } from "@/config/portfolio";
-import { frameShot } from "@/lib/framing";
+import { frameBust, frameShot } from "@/lib/framing";
 
 describe("portfolio content", () => {
   it("covers every project link exactly once", () => {
@@ -49,5 +49,26 @@ describe("frameShot", () => {
     expect(cx + halfW).toBeLessThanOrEqual(width - insets.right + 0.5);
     expect(cy - halfH).toBeGreaterThanOrEqual(insets.top - 0.5);
     expect(cy + halfH).toBeLessThanOrEqual(height - insets.bottom + 0.5);
+  });
+});
+
+describe("frameBust", () => {
+  const bust = { top: 1, bottom: -1.66, w: 1.56 };
+  const fov = 24;
+
+  it.each([
+    [1440, 900, 107],
+    [850, 900, 145],
+    [844, 390, 72],
+    [375, 812, 143],
+    [375, 553, 143],
+    [270, 600, 134],
+  ])("cuts him at the same height at %ix%i, below the heading", (width, height, inset) => {
+    const [x, y, z] = frameBust(bust, width, height, inset, fov);
+    const viewH = 2 * z * Math.tan((fov * Math.PI) / 360);
+    expect(x).toBe(0);
+    expect(y - viewH / 2).toBeCloseTo(bust.bottom);
+    expect(((y + viewH / 2 - bust.top) / viewH) * height).toBeGreaterThanOrEqual(inset - 0.5);
+    expect((viewH / height) * width).toBeGreaterThanOrEqual(bust.w - 0.001);
   });
 });

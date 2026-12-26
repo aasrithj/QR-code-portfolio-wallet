@@ -67,12 +67,12 @@ export function WalletShareModal({ open, onClose, platform, toast, toastNode }: 
 
   const share = async () => {
     const result = await shareOrCopy({ title: CARD.name, text: `${CARD.name} · ${CARD.role}`, url: SHARE_URL });
-    if (result === "copied") toast("Link copied");
+    if (result === "copied") toast("Copied!");
     if (result === "failed") toast("Couldn't copy link");
   };
 
   const copy = async () => {
-    toast((await copyText(SHARE_URL)) ? "Link copied" : "Couldn't copy link");
+    toast((await copyText(SHARE_URL)) ? "Copied!" : "Couldn't copy link");
   };
 
   const siteQr = useSiteQr(open);
@@ -106,7 +106,7 @@ export function WalletShareModal({ open, onClose, platform, toast, toastNode }: 
         <WalletButtons platform={platform} onError={toast} />
 
         <div className="mt-4 rounded-2xl bg-white p-3 short:mt-2 short:p-2">
-          <div role="tablist" aria-label="QR code type" className="mb-2 grid grid-cols-2 rounded-xl bg-neutral-200 p-1 text-sm">
+          <div role="tablist" aria-label="QR code type" className="mb-2 grid grid-cols-2 gap-2.5 text-sm">
             {(["site", "pass"] as const).map((m) => (
               <button
                 key={m}
@@ -114,7 +114,7 @@ export function WalletShareModal({ open, onClose, platform, toast, toastNode }: 
                 role="tab"
                 aria-selected={mode === m}
                 onClick={() => setMode(m)}
-                className={`${tap} rounded-lg font-medium text-neutral-900 ${mode === m ? "bg-white shadow" : ""}`}
+                className={`${tap} qr-tab font-semibold`}
               >
                 {m === "site" ? "Website QR" : "Pass-save QR"}
               </button>
@@ -124,7 +124,7 @@ export function WalletShareModal({ open, onClose, platform, toast, toastNode }: 
             {qrSrc ? (
               <img
                 src={qrSrc}
-                alt={mode === "site" ? `QR code for ${SITE_URL}` : "QR code to save the wallet pass"}
+                alt={mode === "site" ? "QR code for my website" : "QR code to save the wallet pass"}
                 className="h-full w-full"
               />
             ) : (
@@ -132,7 +132,7 @@ export function WalletShareModal({ open, onClose, platform, toast, toastNode }: 
             )}
           </div>
           <p className="text-center text-sm font-medium text-neutral-600 short:sr-only">
-            {mode === "site" ? CARD.barcodeAltText : "Scan to add the pass to a wallet"}
+            {mode === "site" ? "Scan to visit my website" : "Scan to add the pass to a wallet"}
           </p>
         </div>
 

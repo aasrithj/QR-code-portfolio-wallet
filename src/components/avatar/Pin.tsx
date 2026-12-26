@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { BufferGeometry, CanvasTexture, ExtrudeGeometry, LatheGeometry, Quaternion, Shape, SRGBColorSpace, Vector2, Vector3, type Path } from "three";
+import { BufferGeometry, CanvasTexture, Euler, ExtrudeGeometry, LatheGeometry, Quaternion, Shape, SRGBColorSpace, Vector2, Vector3, type Path } from "three";
 
 /**
  * Round enamel pin, modelled from public/images/pin-logo.png. The outlines are in the logo's own pixels
@@ -121,10 +121,17 @@ const AT = new Vector3(0.29, -1.1, 0.306);
 const FACING = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(0.01, 0.33, 0.94).normalize());
 const RADIUS = 0.115;
 
-export function Pin() {
+/** On tall screens the text covers his chest, so the pin moves up beside the collar. */
+const HIGH = {
+  at: new Vector3(0.375, -0.93, 0.22),
+  facing: new Quaternion().setFromEuler(new Euler(-0.55, 0.16, 0)),
+  radius: 0.1,
+};
+
+export function Pin({ high = false }: { high?: boolean }) {
   const parts = useMemo(() => ({ letters: letters(), face: face(), enamel: enamel() }), []);
   return (
-    <group position={AT} quaternion={FACING} scale={RADIUS}>
+    <group position={high ? HIGH.at : AT} quaternion={high ? HIGH.facing : FACING} scale={high ? HIGH.radius : RADIUS}>
       <mesh geometry={parts.face}>
         <meshPhysicalMaterial map={parts.enamel} roughness={0.35} clearcoat={1} clearcoatRoughness={0.12} />
       </mesh>

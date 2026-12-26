@@ -39,7 +39,7 @@ export function useIntro(ready: boolean) {
       words.current = gsap
         .timeline({ defaults: { ease: "expo.out", duration: 1.3, clearProps: "transform,filter,opacity" }, onComplete: done })
         .from(".halo", { opacity: 0, scale: 0.35, duration: 2.4 }, 0)
-        .from(".host, .menu button, .save, .burger", { ...soft, y: -26, stagger: 0.07 }, 0.15)
+        .from(".logo, .menu button, .save, .burger", { ...soft, y: -26, stagger: 0.07 }, 0.15)
         .from(".hello .lead", { ...soft, y: 22 }, 0.3)
         .from(split.chars, { ...soft, yPercent: 90, rotateX: -95, transformPerspective: 500, transformOrigin: "50% 100%", stagger: 0.045 }, 0.4)
         .from(".role .lead, .role .swap, .role .after", { ...soft, y: 34, stagger: 0.13 }, 0.75)

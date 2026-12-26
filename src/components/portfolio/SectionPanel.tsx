@@ -9,16 +9,16 @@ import { Icon, type IconName } from "./Icon";
 import { OutLink } from "./OutLink";
 
 const chip = (on: boolean) =>
-  `rounded-full px-2 text-[15px] font-semibold transition-colors motion-reduce:transition-none ${on ? "bg-accent text-black" : "bg-ink/8 text-ink"}`;
-const PRIMARY = "flex items-center justify-center gap-2 rounded-full bg-accent px-5 py-3 text-[16px] font-bold text-black active:opacity-80";
+  `rounded-full px-2 text-[15px] tiny:px-0! tiny:text-[13px]! font-semibold transition-colors motion-reduce:transition-none ${on ? "bg-accent text-black" : "bg-ink/8 text-ink"}`;
+const PRIMARY = "flex items-center justify-center gap-2 rounded-full bg-accent px-5 py-3 text-[16px] font-bold text-black active:opacity-80 tiny:px-2 tiny:text-[14px]";
 const ROUND = "grid min-h-[44px] min-w-[44px] place-items-center rounded-full bg-ink/8 active:bg-ink/20";
 
 function About({ skill, onSkill }: { skill: Skill; onSkill: (s: Skill) => void }) {
   const used = PROJECTS.filter((p) => p.stack.includes(skill));
   return (
     <>
-      <p className="text-[16px] leading-snug">{ABOUT.text}</p>
-      <p className="mt-2 text-[15px] leading-snug text-soft sideways:mt-1">{ABOUT.extra}</p>
+      <p className="text-[16px] leading-snug tiny:text-[13px]">{ABOUT.text}</p>
+      <p className="mt-2 text-[15px] leading-snug text-soft sideways:mt-1 tiny:text-[13px]">{ABOUT.extra}</p>
       <div className="mt-3 grid grid-cols-3 gap-2">
         {SKILLS.map((s) => (
           <button key={s} type="button" aria-pressed={s === skill} onClick={() => onSkill(s)} className={`min-h-[44px] min-w-[44px] ${chip(s === skill)}`}>
@@ -47,7 +47,7 @@ function Journey({ stop, onStop }: { stop: number; onStop: (n: number) => void }
           />
         </div>
         {JOURNEY.map((j, n) => (
-          <button key={j.tick} type="button" onClick={() => onStop(n)} aria-current={n === stop ? "step" : undefined} aria-label={`${j.when}: ${j.title}`} className="stop relative flex min-h-[44px] min-w-[44px] flex-col items-center">
+          <button key={j.tick} type="button" onClick={() => onStop(n)} aria-current={n === stop ? "step" : undefined} aria-label={`${j.when}: ${j.title}`} className="stop relative flex min-h-[44px] min-w-[44px] tiny:min-w-0 flex-col items-center">
             <span className="grid h-[44px] place-items-center">
               <span className="stop-dot grid size-[26px] place-items-center rounded-full">
                 <span
@@ -57,14 +57,14 @@ function Journey({ stop, onStop }: { stop: number; onStop: (n: number) => void }
                 />
               </span>
             </span>
-            <span className={`-mt-1 text-center text-[13px] leading-none whitespace-nowrap ${n === stop ? "font-bold" : "text-soft"}`}>{j.tick}</span>
+            <span className={`-mt-1 text-center text-[13px] leading-none whitespace-nowrap ${n === stop ? "font-bold" : "text-soft tiny:invisible"}`}>{j.tick}</span>
           </button>
         ))}
       </div>
       <div className="mt-4 min-h-[8.2em]" aria-live="polite">
         <p className="text-[14px] font-semibold text-accent">{s.when}</p>
-        <h3 className="mt-0.5 text-[20px] leading-tight font-bold">{s.title}</h3>
-        <p className="mt-1.5 text-[15px] leading-snug text-soft">{s.detail}</p>
+        <h3 className="mt-0.5 text-[20px] leading-tight font-bold tiny:text-[17px]">{s.title}</h3>
+        <p className="mt-1.5 text-[15px] leading-snug text-soft tiny:text-[13px]">{s.detail}</p>
       </div>
       <div className="flex items-center gap-2">
         <button type="button" onClick={() => onStop(Math.max(0, stop - 1))} disabled={stop === 0} aria-label="Earlier" className={`${ROUND} min-h-[44px] min-w-[44px] disabled:opacity-30`}>
@@ -94,8 +94,8 @@ function Awards() {
         <p className="text-[14px] leading-snug text-soft">{arena.role}</p>
         <ul className="mt-1.5">
           {arena.awards.map((a) => (
-            <li key={a.result + a.event + a.when} className="flex items-baseline gap-2 border-t border-ink/10 py-[5px] text-[14px] leading-[1.35] short:py-[3px]">
-              <span className={`shrink-0 font-bold ${a.top ? "text-accent" : ""}`}>{a.result}</span>
+            <li key={a.result + a.event + a.when} className="flex items-baseline gap-2 border-t border-ink/10 py-[5px] text-[14px] leading-[1.35] short:py-[3px] max-[310px]:flex-wrap max-[310px]:gap-y-0 tiny:text-[12px]">
+              <span className={`shrink-0 font-bold max-[310px]:basis-full ${a.top ? "text-accent" : ""}`}>{a.result}</span>
               <span className="min-w-0 flex-1 text-ink/85">{a.event}</span>
               <span className="shrink-0 text-[13px] text-soft">{a.when}</span>
             </li>
@@ -139,7 +139,7 @@ function Work({ index, onIndex }: { index: number; onIndex: (n: number) => void 
           </span>
         </div>
         <p className="text-[14px] font-semibold text-accent">{p.event}</p>
-        <p className="mt-1 text-[15px] leading-snug">{p.blurb}</p>
+        <p className="mt-1 text-[15px] leading-snug tiny:text-[13px]">{p.blurb}</p>
         <p className="mt-1 text-[14px] text-soft">{p.stack.join(", ")}</p>
       </div>
       <div className="mt-2 flex gap-2 sideways:col-span-2">
@@ -171,13 +171,13 @@ const CONTACTS: { id: LinkId; label: string; icon: IconName }[] = [
 function Contact() {
   return (
     <>
-      <p className="text-[16px] leading-snug">Got an idea to build together, or just a question? I&apos;m happy to help.</p>
+      <p className="text-[16px] leading-snug tiny:text-[14px]">Got an idea to build together, or just a question? I&apos;m happy to help.</p>
       <OutLink id="coffee-chat" className={`${PRIMARY} mt-3`}>
         <Icon name="calendar" /> Schedule a chat
       </OutLink>
       <div className="mt-2 grid grid-cols-6 gap-2 sideways:grid-cols-4">
         {CONTACTS.map((c) => (
-          <OutLink key={c.id} id={c.id} className="col-span-2 nth-[n+7]:col-span-3 sideways:col-span-1! flex flex-col items-center justify-center gap-1 rounded-2xl bg-ink/8 px-1 py-2 text-center text-[14px] leading-tight font-semibold active:bg-ink/20">
+          <OutLink key={c.id} id={c.id} className="col-span-2 nth-[n+7]:col-span-3 sideways:col-span-1! flex flex-col items-center justify-center gap-1 rounded-2xl bg-ink/8 px-1 py-2 text-center text-[14px] tiny:text-[12px] leading-tight font-semibold active:bg-ink/20">
             <Icon name={c.icon} /> {c.label}
           </OutLink>
         ))}

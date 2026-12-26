@@ -6,8 +6,9 @@ import { Suspense, lazy, useEffect, useRef, useState, type RefObject } from "rea
 import { MathUtils } from "three";
 import { USE_GLB_AVATAR } from "@/config/avatar";
 import type { SectionId, Skill } from "@/config/portfolio";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { frameShot, type Insets, type Shot } from "@/lib/framing";
+import { frameBust, frameShot, type Insets, type Shot } from "@/lib/framing";
 import { needsMotionPermission, requestMotionPermission } from "@/lib/motion-permission";
 import { springTo } from "@/lib/spring";
 import { Character } from "../avatar/Character";
@@ -21,10 +22,8 @@ const AvatarModel = lazy(() => import("../avatar/AvatarModel").then((m) => ({ de
 const FOV = 24;
 const GLIDE = 0.42;
 
-/** The bust runs off the bottom of the screen at home; sections frame just the head. */
-const HOME: Shot = { at: [0, -0.33, 0], w: 1.72, h: 2.66 };
-/** Phones: from his hair to his pin, above the role text. */
-const HOME_TALL: Shot = { at: [0, -0.12, 0], w: 1.72, h: 2.22 };
+/** Home, on every screen: the bottom edge always cuts him at the upper arms, and his ears always fit. */
+const HOME = { top: 1, bottom: -1.66, w: 1.56 };
 /** Each section leaves room for what floats around him, or on his right. */
 const SHOTS: Record<SectionId, Shot> = {
   about: { at: [0, 0.14, 0], w: 2.65, h: 1.72 },
@@ -71,8 +70,8 @@ function Rig({ section, insets, look, reducedMotion, onReady }: RigProps) {
   useFrame((_, rawDt) => {
     const s = state.current;
     const dt = Math.min(rawDt, 0.05);
-    const shot = section === null ? (insets.bottom > 0 ? HOME_TALL : HOME) : size.height - insets.top - insets.bottom < TIGHT ? FACE : SHOTS[section];
-    const [x, y, z] = frameShot(shot, size.width, size.height, insets, FOV);
+    const shot = section !== null && (size.height - insets.top - insets.bottom < TIGHT ? FACE : SHOTS[section]);
+    const [x, y, z] = shot ? frameShot(shot, size.width, size.height, insets, FOV) : frameBust(HOME, size.width, size.height, insets.top, FOV);
     // Distance is eased as a logarithm, so zooming in and out look equally fast.
     const goal = [x, y, Math.log(z)] as const;
     [s.x, s.y, s.zoom].forEach((axis, i) => {
@@ -103,6 +102,7 @@ export interface SceneProps {
 /** The 3D stage. Import through next/dynamic with ssr: false. */
 export default function SceneCanvas({ section, skill, onSkill, insets, onReady, onUnavailable }: SceneProps) {
   const reducedMotion = useReducedMotion();
+  const wide = useMediaQuery("(min-width: 600px) and (min-aspect-ratio: 1/1)"); // as isWide()
   const [webgl] = useState(hasWebGL);
   const [motionAllowed, setMotionAllowed] = useState(() => !needsMotionPermission());
   const motionAsked = useRef(false);
@@ -162,7 +162,7 @@ export default function SceneCanvas({ section, skill, onSkill, insets, onReady, 
               <AvatarModel reducedMotion={reducedMotion} look={look} waveCount={greet} />
             </group>
           ) : (
-            <Character reducedMotion={reducedMotion} look={look} greet={greet} medal={section === "awards"} gaze={section === "work" ? AT_CODE : null} />
+            <Character reducedMotion={reducedMotion} look={look} greet={greet} pinHigh={!wide} medal={section === "awards"} gaze={section === "work" ? AT_CODE : null} />
           )}
         </group>
         <TechBalls visible={section === "about"} active={skill} onPick={onSkill} reducedMotion={reducedMotion} />

@@ -8,6 +8,7 @@ import { CHARACTER_URL } from "@/config/avatar";
 import { Medal } from "./Medal";
 import { Pin } from "./Pin";
 import { rimMaterial, teethMaterial } from "./rim";
+import { withGrin } from "./smile";
 import type { LookTarget } from "./useLookTarget";
 
 /** Must match EYE in scripts/build-character.mjs. */
@@ -19,6 +20,9 @@ const LID_REST = -0.66;
 const LID_WIDE = -0.88;
 /** Far enough to meet the lower lid. */
 const LID_SHUT = 0.98;
+
+/** How wide he is smiling, 0 to 1. One array shared by the face and teeth meshes, so they always agree. */
+const GRIN = [0];
 
 /** Seconds from the start of a nod to its top; coming back down takes as long. */
 const NOD = 0.6;
@@ -42,6 +46,8 @@ interface CharacterProps {
   reducedMotion: boolean;
   /** Increment for a raised-brow nod. */
   greet: number;
+  /** Wears his logo pin up by the collar, clear of the text on tall screens. */
+  pinHigh?: boolean;
   /** Wears his gold medal. */
   medal?: boolean;
   /** Something beside him to look at. He still follows the pointer a little. */
@@ -49,7 +55,7 @@ interface CharacterProps {
 }
 
 /** Sculpted bust. The head is centred on the origin; the neck pivot is just below it. */
-export function Character({ look, reducedMotion, greet, medal = false, gaze = null }: CharacterProps) {
+export function Character({ look, reducedMotion, greet, pinHigh = false, medal = false, gaze = null }: CharacterProps) {
   const { nodes } = useGLTF(CHARACTER_URL, false, false);
   const head = useRef<Group>(null);
   const body = useRef<Group>(null);
@@ -57,7 +63,9 @@ export function Character({ look, reducedMotion, greet, medal = false, gaze = nu
   const lids = useRef<(Group | null)[]>([]);
   const eyes = useRef<(Group | null)[]>([]);
   const glints = useRef<(Mesh | null)[]>([]);
-  const state = useRef({ x: 0, y: 0, seen: greet, at: -9, lid: LID_REST, blink: 1.8 });
+  const state = useRef({ x: 0, y: 0, seen: greet, at: -9, lid: LID_REST, blink: 1.8, grin: 0 });
+
+  const smiling = useMemo(() => ({ face: withGrin(nodes.face as Mesh), teeth: withGrin(nodes.teeth as Mesh) }), [nodes]);
 
   const mat = useMemo(() => {
     const skin = { color: "#b9774f", roughness: 0.55 };
@@ -91,6 +99,9 @@ export function Character({ look, reducedMotion, greet, medal = false, gaze = nu
     s.y = still ? y : MathUtils.damp(s.y, y, 5, dt);
     const hello = still ? 0 : Math.max(0, 1 - Math.abs(now - s.at - NOD) / NOD);
     const ease = hello * hello * (3 - 2 * hello);
+    // The smile spreads just behind the nod and lingers a little on the way down.
+    s.grin = still ? 0 : MathUtils.damp(s.grin, ease, ease > s.grin ? 9 : 4.5, dt);
+    GRIN[0] = s.grin;
     const breath = still ? 0 : Math.sin(now * 1.6);
 
     head.current?.rotation.set(-s.y * 0.26 - ease * 0.09, s.x * 0.5, -s.x * 0.04 + ease * 0.05);
@@ -114,10 +125,15 @@ export function Character({ look, reducedMotion, greet, medal = false, gaze = nu
 
   const part = (name: Part, extra?: { ref?: RefObject<Group | null> }) => {
     const src = nodes[name] as Mesh;
+    const grins = name === "face" || name === "teeth";
     // The model's own scale undoes its 16-bit quantisation.
     return (
       <group ref={extra?.ref}>
-        <mesh geometry={src.geometry} material={mat[name]} scale={src.scale} />
+        {grins ? (
+          <mesh geometry={smiling[name]} material={mat[name]} scale={src.scale} morphTargetInfluences={GRIN} />
+        ) : (
+          <mesh geometry={src.geometry} material={mat[name]} scale={src.scale} />
+        )}
       </group>
     );
   };
@@ -127,7 +143,7 @@ export function Character({ look, reducedMotion, greet, medal = false, gaze = nu
       <group ref={body}>
         {part("sweater")}
         {part("neck")}
-        <Pin />
+        <Pin high={pinHigh} />
         <Medal ribbon={nodes.ribbon as Mesh} visible={medal} reducedMotion={reducedMotion} />
       </group>
       {/* Pivot at the top of the neck. */}

@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: `${CARD.name} · Digital Card`,
   description: `${CARD.role}. ${CARD.tagline}. Projects, socials and wallet pass.`,
-  icons: { icon: asset("/logo.png?v=2"), apple: asset("/apple-icon.png") },
+  icons: { icon: asset("/logo.png?v=4"), apple: asset("/apple-icon.png?v=3") },
   appleWebApp: { capable: true, title: CARD.name, statusBarStyle: "black-translucent" },
   openGraph: {
     title: CARD.name,
